@@ -16,7 +16,7 @@ import io
 import json
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pdfplumber
@@ -113,10 +113,8 @@ def parse_prizes(text: str) -> list:
     return [t for t in tiers if t["tickets"] or t["endings"]]
 
 
-def main() -> int:
-    row = latest_row(get(LIST_URL).text)
-    print(f"Latest on list page: {row['list_label']} on {row['draw_date']}")
-
+def build_result(row: dict) -> dict:
+    """Download the row's PDF and turn it into a result record."""
     pdf = get(PDF_URL.format(uuid=row["uuid"]))
     if not pdf.content.startswith(b"%PDF"):
         raise RuntimeError(f"Expected a PDF, got {pdf.headers.get('content-type')}")
@@ -124,7 +122,7 @@ def main() -> int:
 
     header = HEADER_RE.search(text)
     nxt = NEXT_DRAW_RE.search(text)
-    result = {
+    return {
         **row,
         "pdf_url": PDF_URL.format(uuid=row["uuid"]),
         "pdf_draw_code": header["code"] if header else None,
@@ -136,16 +134,34 @@ def main() -> int:
             datetime.strptime(nxt[1], "%d/%m/%Y").date().isoformat() if nxt else None
         ),
         "prizes": parse_prizes(text),
-        "fetched_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
+        "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "raw_text": text,
     }
 
+
+def result_path(row: dict) -> Path:
+    return OUT_DIR / f"{row['draw_date']}-{row['draw_code']}.json"
+
+
+def save(result: dict) -> Path:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = OUT_DIR / f"{row['draw_date']}-{row['draw_code']}.json"
+    out = result_path(result)
     out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
-    print(f"Saved {out.relative_to(OUT_DIR.parent.parent)}")
+    return out
+
+
+def print_summary(result: dict) -> None:
     for t in result["prizes"]:
         print(f"  {t['tier']:>5}: {len(t['tickets'])} tickets, {len(t['endings'])} endings")
+
+
+def main() -> int:
+    row = latest_row(get(LIST_URL).text)
+    print(f"Latest on list page: {row['list_label']} on {row['draw_date']}")
+    result = build_result(row)
+    out = save(result)
+    print(f"Saved {out.relative_to(OUT_DIR.parent.parent)}")
+    print_summary(result)
     return 0
 
 
