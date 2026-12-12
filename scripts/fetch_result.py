@@ -40,7 +40,9 @@ PRIZE_HEAD_RE = re.compile(
     r"^\s*(?P<tier>\d+(?:st|nd|rd|th)|Cons(?:olation)?)\.?\s*Prize\b(?P<rest>.*)$",
     re.I,
 )
-AMOUNT_RE = re.compile(r"Rs\.?\s*:?\s*([\d,]+)\s*/?-?", re.I)
+# Case-sensitive "Rs" plus a colon, so a ticket series like "RS 685763" is never
+# mistaken for an amount (that dropped the 1st prize of SK-68 and SK-70).
+AMOUNT_RE = re.compile(r"Rs\.?\s*:\s*([\d,]+)\s*/?-?")
 FULL_TICKET_RE = re.compile(r"(?<![A-Z])([A-Z]{2})\s?(\d{6})(?!\d)")
 LOCATION_RE = re.compile(r"\(([A-Z][A-Z .]+)\)")
 FOUR_DIGIT_RE = re.compile(r"(?<![\d,])\b(\d{4})\b(?![\d,/])")
@@ -126,7 +128,12 @@ def build_result(row: dict) -> dict:
     pdf = get(PDF_URL.format(uuid=row["uuid"]))
     if not pdf.content.startswith(b"%PDF"):
         raise RuntimeError(f"Expected a PDF, got {pdf.headers.get('content-type')}")
-    text = pdf_text(pdf.content)
+    return result_from_pdf(row, pdf.content)
+
+
+def result_from_pdf(row: dict, data: bytes) -> dict:
+    """Turn already-downloaded PDF bytes into a result record."""
+    text = pdf_text(data)
 
     header = HEADER_RE.search(text)
     nxt = NEXT_DRAW_RE.search(text)
