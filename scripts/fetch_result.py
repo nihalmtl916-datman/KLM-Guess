@@ -59,19 +59,27 @@ def get(url: str) -> requests.Response:
     return r
 
 
-def latest_row(page_html: str) -> dict:
-    m = ROW_RE.search(page_html)
-    if not m:
-        raise RuntimeError("No result row found on the list page (layout changed?)")
+def _row(m: re.Match) -> dict:
     label = html.unescape(m["label"]).strip()
-    name = label.split("-")[0].strip()
     return {
-        "lottery": name,
+        "lottery": label.split("-")[0].strip(),
         "list_label": label,
         "draw_code": m["code"],
         "draw_date": datetime.strptime(m["date"], "%d-%m-%Y").date().isoformat(),
         "uuid": m["uuid"],
     }
+
+
+def all_rows(page_html: str) -> list:
+    """Every draw on the list page, newest first."""
+    rows = [_row(m) for m in ROW_RE.finditer(page_html)]
+    if not rows:
+        raise RuntimeError("No result row found on the list page (layout changed?)")
+    return rows
+
+
+def latest_row(page_html: str) -> dict:
+    return all_rows(page_html)[0]
 
 
 def pdf_text(data: bytes) -> str:
@@ -137,6 +145,25 @@ def build_result(row: dict) -> dict:
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "raw_text": text,
     }
+
+
+def check_result(row: dict, result: dict) -> None:
+    """Refuse to save anything that doesn't match the list page."""
+    if result["pdf_draw_code"] != row["draw_code"]:
+        raise RuntimeError(
+            f"PDF draw code {result['pdf_draw_code']} != list {row['draw_code']}"
+        )
+    if result["pdf_draw_date"] != row["draw_date"]:
+        raise RuntimeError(
+            f"PDF date {result['pdf_draw_date']} != list {row['draw_date']}"
+        )
+    if not result["prizes"] or not result["prizes"][0]["tickets"]:
+        raise RuntimeError("No prizes found in the PDF (layout changed?)")
+    headings = sum(1 for line in result["raw_text"].splitlines() if PRIZE_HEAD_RE.match(line))
+    if headings != len(result["prizes"]):
+        raise RuntimeError(
+            f"{headings} prize headings in the PDF but {len(result['prizes'])} tiers have numbers"
+        )
 
 
 def result_path(row: dict) -> Path:
