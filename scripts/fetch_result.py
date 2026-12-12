@@ -1,0 +1,169 @@
+"""Fetch the latest Kerala lottery result and save it as JSON.
+
+Steps:
+  1. Read the official results list page.
+  2. Take the newest row: lottery name, draw code, draw date, PDF id.
+  3. Download that result PDF.
+  4. Extract the header and every prize tier from the PDF text.
+  5. Write data/results/<YYYY-MM-DD>-<draw-code>.json
+
+Polite by design: one list request and one PDF request per run.
+TLS certificate checks stay on (requests default).
+"""
+
+import html
+import io
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pdfplumber
+import requests
+
+BASE = "https://www.lotteryagent.kerala.gov.in"
+LIST_URL = f"{BASE}/result/public/"
+PDF_URL = f"{BASE}/results/{{uuid}}"
+HEADERS = {"User-Agent": "KLM-Guess results fetcher (daily, 1 request/day)"}
+TIMEOUT = 60
+OUT_DIR = Path(__file__).resolve().parent.parent / "data" / "results"
+
+# One table row: <td>NAME (CODE)</td> <td>DD-MM-YYYY</td> ... data-item-id="UUID"
+ROW_RE = re.compile(
+    r"<td>\s*(?P<label>[^<]*?\((?P<code>[A-Z]{1,3}-\d+)\))\s*</td>\s*"
+    r"<td>\s*(?P<date>\d{2}-\d{2}-\d{4})\s*</td>.*?"
+    r'data-item-id="(?P<uuid>[0-9a-f-]{36})"',
+    re.S,
+)
+PRIZE_HEAD_RE = re.compile(
+    r"^\s*(?P<tier>\d+(?:st|nd|rd|th)|Cons(?:olation)?)\.?\s*Prize\b(?P<rest>.*)$",
+    re.I,
+)
+AMOUNT_RE = re.compile(r"Rs\.?\s*:?\s*([\d,]+)\s*/?-?", re.I)
+FULL_TICKET_RE = re.compile(r"(?<![A-Z])([A-Z]{2})\s?(\d{6})(?!\d)")
+LOCATION_RE = re.compile(r"\(([A-Z][A-Z .]+)\)")
+FOUR_DIGIT_RE = re.compile(r"(?<![\d,])\b(\d{4})\b(?![\d,/])")
+HEADER_RE = re.compile(
+    r"(?P<code>[A-Z]{1,3}-\d+)\s*(?:st|nd|rd|th)?\s*DRAW\s+held\s+on[\s:\-]*"
+    r"(?P<date>\d{2}/\d{2}/\d{4})",
+    re.I,
+)
+FOOTER_RE = re.compile(r"Page\s+\d+\s*$|Modernization", re.I)
+NEXT_DRAW_RE = re.compile(r"Next\s+.*?Draw\s+will\s+be\s+held\s+on\s*(\d{2}/\d{2}/\d{4})", re.I)
+
+
+def get(url: str) -> requests.Response:
+    r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+    r.raise_for_status()
+    return r
+
+
+def latest_row(page_html: str) -> dict:
+    m = ROW_RE.search(page_html)
+    if not m:
+        raise RuntimeError("No result row found on the list page (layout changed?)")
+    label = html.unescape(m["label"]).strip()
+    name = label.split("-")[0].strip()
+    return {
+        "lottery": name,
+        "list_label": label,
+        "draw_code": m["code"],
+        "draw_date": datetime.strptime(m["date"], "%d-%m-%Y").date().isoformat(),
+        "uuid": m["uuid"],
+    }
+
+
+def pdf_text(data: bytes) -> str:
+    with pdfplumber.open(io.BytesIO(data)) as pdf:
+        return "\n".join(page.extract_text() or "" for page in pdf.pages)
+
+
+def parse_prizes(text: str) -> list:
+    """Split the text into prize tiers. Tiers are read from the PDF, not hard-coded."""
+    tiers, current = [], None
+    for line in text.splitlines():
+        if FOOTER_RE.search(line):
+            continue
+        head = PRIZE_HEAD_RE.match(line)
+        if head:
+            amount = AMOUNT_RE.search(head["rest"])
+            current = {
+                "tier": head["tier"],
+                "amount": int(amount[1].replace(",", "")) if amount else None,
+                "tickets": [],
+                "endings": [],
+            }
+            tiers.append(current)
+            body = AMOUNT_RE.sub(" ", head["rest"])
+        elif current is None:
+            continue
+        else:
+            body = line
+        if re.search(r"next\s+.*draw|gazette|disclaimer", body, re.I):
+            current = None
+            continue
+        for series, num in FULL_TICKET_RE.findall(body):
+            current["tickets"].append(f"{series} {num}")
+        locs = LOCATION_RE.findall(body)
+        if locs and current["tickets"]:
+            current.setdefault("locations", []).extend(l.strip() for l in locs)
+        if not FULL_TICKET_RE.search(body):
+            current["endings"].extend(FOUR_DIGIT_RE.findall(body))
+    return [t for t in tiers if t["tickets"] or t["endings"]]
+
+
+def build_result(row: dict) -> dict:
+    """Download the row's PDF and turn it into a result record."""
+    pdf = get(PDF_URL.format(uuid=row["uuid"]))
+    if not pdf.content.startswith(b"%PDF"):
+        raise RuntimeError(f"Expected a PDF, got {pdf.headers.get('content-type')}")
+    text = pdf_text(pdf.content)
+
+    header = HEADER_RE.search(text)
+    nxt = NEXT_DRAW_RE.search(text)
+    return {
+        **row,
+        "pdf_url": PDF_URL.format(uuid=row["uuid"]),
+        "pdf_draw_code": header["code"] if header else None,
+        "pdf_draw_date": (
+            datetime.strptime(header["date"], "%d/%m/%Y").date().isoformat()
+            if header else None
+        ),
+        "next_draw_date": (
+            datetime.strptime(nxt[1], "%d/%m/%Y").date().isoformat() if nxt else None
+        ),
+        "prizes": parse_prizes(text),
+        "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "raw_text": text,
+    }
+
+
+def result_path(row: dict) -> Path:
+    return OUT_DIR / f"{row['draw_date']}-{row['draw_code']}.json"
+
+
+def save(result: dict) -> Path:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out = result_path(result)
+    out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    return out
+
+
+def print_summary(result: dict) -> None:
+    for t in result["prizes"]:
+        print(f"  {t['tier']:>5}: {len(t['tickets'])} tickets, {len(t['endings'])} endings")
+
+
+def main() -> int:
+    row = latest_row(get(LIST_URL).text)
+    print(f"Latest on list page: {row['list_label']} on {row['draw_date']}")
+    result = build_result(row)
+    out = save(result)
+    print(f"Saved {out.relative_to(OUT_DIR.parent.parent)}")
+    print_summary(result)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
