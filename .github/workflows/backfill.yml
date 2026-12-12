@@ -1,0 +1,44 @@
+name: Backfill results (one-time)
+
+# Run by hand: Actions -> Backfill results (one-time) -> Run workflow.
+# Saves every draw on the official list page that isn't saved yet.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Same group as the daily job, so the two never push at the same time.
+concurrency:
+  group: daily-result
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Backfill
+        run: python scripts/backfill.py
+
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -d data/results ] || { echo "Nothing saved"; exit 0; }
+          git add data/results
+          if git diff --cached --quiet; then echo "Nothing new to commit"; exit 0; fi
+          git commit -m "Backfill results from the official list page"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
