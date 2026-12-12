@@ -42,3 +42,37 @@ def test_rs_series_is_not_an_amount():
     [tier] = fr.parse_prizes(line)
     assert tier["amount"] == 5000
     assert tier["tickets"] == ["RN 111111", "RS 222222", "RT 333333"]
+
+
+# --- Consolation rule ---------------------------------------------------------
+
+def _prizes(first, cons, others=()):
+    return [
+        {"tier": "1st", "tickets": [first], "endings": []},
+        {"tier": "Cons", "tickets": list(cons), "endings": []},
+        {"tier": "2nd", "tickets": list(others), "endings": []},
+    ]
+
+
+def test_consolation_rule_passes_on_real_pdfs():
+    for code, date, _ in CASES:
+        row = {"draw_code": code, "draw_date": date, "uuid": "test"}
+        result = fr.result_from_pdf(row, (FIXTURES / f"{code}.pdf").read_bytes())
+        fr.check_consolation(result["prizes"])
+
+
+def test_consolation_rule_allows_bumper_sized_lists():
+    fr.check_consolation(_prizes("JC 234427", ["JA 234427", "JB 234427", "JD 234427", "JE 234427"],
+                                 ["JA 400634"]))
+
+
+@pytest.mark.parametrize("prizes, problem", [
+    (_prizes("RS 111111", ["RN 111111", "RO 222222"]), "not ending 111111"),
+    (_prizes("RS 111111", ["RN 111111", "RS 111111"]), "1st prize series"),
+    (_prizes("RS 111111", ["RN 111111", "RN 111111"]), "repeated"),
+    (_prizes("RS 111111", ["RN 111111"], ["XX 999999"]), "not in this draw"),
+    (_prizes("RS 111111", []), "No consolation"),
+])
+def test_consolation_rule_rejects(prizes, problem):
+    with pytest.raises(fr.CheckFailed, match=problem):
+        fr.check_consolation(prizes)

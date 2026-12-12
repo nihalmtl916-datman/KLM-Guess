@@ -28,6 +28,7 @@ PDF_URL = f"{BASE}/results/{{uuid}}"
 HEADERS = {"User-Agent": "KLM-Guess results fetcher (daily, 1 request/day)"}
 TIMEOUT = 60
 OUT_DIR = Path(__file__).resolve().parent.parent / "data" / "results"
+REJECTED_DIR = OUT_DIR.parent / "rejected"
 
 # One table row: <td>NAME (CODE)</td> <td>DD-MM-YYYY</td> ... data-item-id="UUID"
 ROW_RE = re.compile(
@@ -154,27 +155,65 @@ def result_from_pdf(row: dict, data: bytes) -> dict:
     }
 
 
+class CheckFailed(RuntimeError):
+    """The PDF was downloaded but its contents fail a safety check."""
+
+
+def check_consolation(prizes: list) -> None:
+    """Rule seen in every saved draw, regular and bumper:
+    one 1st prize ticket; each consolation ticket has the same six-digit number
+    in another series (never the 1st prize's own, no repeats); every full
+    ticket in the draw uses one of those series.
+    """
+    tiers = {t["tier"]: t for t in prizes}
+    first = tiers.get("1st", {}).get("tickets", [])
+    cons = tiers.get("Cons", {}).get("tickets", [])
+    if len(first) != 1:
+        raise CheckFailed(f"Expected one 1st prize ticket, found {len(first)}")
+    if not cons:
+        raise CheckFailed("No consolation tickets found")
+    series, number = first[0].split()
+    if len(set(cons)) != len(cons):
+        raise CheckFailed("Consolation list has repeated tickets")
+    wrong = [c for c in cons if c.split()[1] != number]
+    if wrong:
+        raise CheckFailed(f"Consolation tickets not ending {number}: {', '.join(wrong)}")
+    cons_series = {c.split()[0] for c in cons}
+    if series in cons_series:
+        raise CheckFailed(f"Consolation list includes the 1st prize series {series}")
+    known = cons_series | {series}
+    stray = sorted({x for t in prizes for x in t["tickets"] if x.split()[0] not in known})
+    if stray:
+        raise CheckFailed(f"Tickets in series not in this draw: {', '.join(stray)}")
+
+
 def check_result(row: dict, result: dict) -> None:
     """Refuse to save anything that doesn't match the list page."""
     if result["pdf_draw_code"] != row["draw_code"]:
-        raise RuntimeError(
+        raise CheckFailed(
             f"PDF draw code {result['pdf_draw_code']} != list {row['draw_code']}"
         )
     if result["pdf_draw_date"] != row["draw_date"]:
-        raise RuntimeError(
+        raise CheckFailed(
             f"PDF date {result['pdf_draw_date']} != list {row['draw_date']}"
         )
     if not result["prizes"] or not result["prizes"][0]["tickets"]:
-        raise RuntimeError("No prizes found in the PDF (layout changed?)")
+        raise CheckFailed("No prizes found in the PDF (layout changed?)")
     headings = sum(1 for line in result["raw_text"].splitlines() if PRIZE_HEAD_RE.match(line))
     if headings != len(result["prizes"]):
-        raise RuntimeError(
+        raise CheckFailed(
             f"{headings} prize headings in the PDF but {len(result['prizes'])} tiers have numbers"
         )
+    check_consolation(result["prizes"])
 
 
 def result_path(row: dict) -> Path:
     return OUT_DIR / f"{row['draw_date']}-{row['draw_code']}.json"
+
+
+def rejected_path(row: dict) -> Path:
+    """A note saying this draw failed a safety check; the jobs won't retry it."""
+    return REJECTED_DIR / f"{row['draw_date']}-{row['draw_code']}.txt"
 
 
 def save(result: dict) -> Path:
