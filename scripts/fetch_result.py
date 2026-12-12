@@ -41,14 +41,16 @@ PRIZE_HEAD_RE = re.compile(
     re.I,
 )
 AMOUNT_RE = re.compile(r"Rs\.?\s*:?\s*([\d,]+)\s*/?-?", re.I)
-FULL_TICKET_RE = re.compile(r"\b([A-Z]{2})\s?(\d{6})\b")
+FULL_TICKET_RE = re.compile(r"(?<![A-Z])([A-Z]{2})\s?(\d{6})(?!\d)")
 LOCATION_RE = re.compile(r"\(([A-Z][A-Z .]+)\)")
 FOUR_DIGIT_RE = re.compile(r"(?<![\d,])\b(\d{4})\b(?![\d,/])")
 HEADER_RE = re.compile(
-    r"(?P<code>[A-Z]{1,3}-\d+)\s*(?:st|nd|rd|th)?\s*DRAW\s+held\s+on\s*:?\s*"
+    r"(?P<code>[A-Z]{1,3}-\d+)\s*(?:st|nd|rd|th)?\s*DRAW\s+held\s+on[\s:\-]*"
     r"(?P<date>\d{2}/\d{2}/\d{4})",
     re.I,
 )
+FOOTER_RE = re.compile(r"Page\s+\d+\s*$|Modernization", re.I)
+NEXT_DRAW_RE = re.compile(r"Next\s+.*?Draw\s+will\s+be\s+held\s+on\s*(\d{2}/\d{2}/\d{4})", re.I)
 
 
 def get(url: str) -> requests.Response:
@@ -81,6 +83,8 @@ def parse_prizes(text: str) -> list:
     """Split the text into prize tiers. Tiers are read from the PDF, not hard-coded."""
     tiers, current = [], None
     for line in text.splitlines():
+        if FOOTER_RE.search(line):
+            continue
         head = PRIZE_HEAD_RE.match(line)
         if head:
             amount = AMOUNT_RE.search(head["rest"])
@@ -96,7 +100,7 @@ def parse_prizes(text: str) -> list:
             continue
         else:
             body = line
-        if re.search(r"next\s+draw|gazette|disclaimer", body, re.I):
+        if re.search(r"next\s+.*draw|gazette|disclaimer", body, re.I):
             current = None
             continue
         for series, num in FULL_TICKET_RE.findall(body):
@@ -119,6 +123,7 @@ def main() -> int:
     text = pdf_text(pdf.content)
 
     header = HEADER_RE.search(text)
+    nxt = NEXT_DRAW_RE.search(text)
     result = {
         **row,
         "pdf_url": PDF_URL.format(uuid=row["uuid"]),
@@ -126,6 +131,9 @@ def main() -> int:
         "pdf_draw_date": (
             datetime.strptime(header["date"], "%d/%m/%Y").date().isoformat()
             if header else None
+        ),
+        "next_draw_date": (
+            datetime.strptime(nxt[1], "%d/%m/%Y").date().isoformat() if nxt else None
         ),
         "prizes": parse_prizes(text),
         "fetched_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
