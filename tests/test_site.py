@@ -19,7 +19,7 @@ DRAWS = sorted(json.loads(f.read_text())["draw_date"]
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
     out = tmp_path_factory.mktemp("site")
-    build_site.build(out=out, show_ads=False)
+    build_site.build(out=out, show_ads=False, noindex=False)
     return out
 
 
@@ -42,6 +42,7 @@ def test_every_page_has_the_basics(site):
         assert "not affiliated with the Government of Kerala" in html, p
         assert 'loading="lazy"' in html and 'alt="' in html, p
         assert "ad-slot" not in html, p  # ads off by default
+        assert 'name="robots"' not in html, p
 
 
 def test_canonical_matches_path(site):
@@ -69,6 +70,19 @@ def test_search_data(site):
         data = json.loads((site / "data" / "draws" / f"{d}.json").read_text())
         assert data["tiers"][0]["tier"] == "1st"
         assert "raw_text" not in data
+
+
+def test_noindex_switch(tmp_path):
+    build_site.build(out=tmp_path, noindex=True)
+    for p in pages(tmp_path):
+        assert '<meta name="robots" content="noindex">' in p.read_text(), p
+    assert (tmp_path / "robots.txt").read_text() == "User-agent: *\nDisallow: /\n"
+    assert not (tmp_path / "sitemap.xml").exists()
+
+
+def test_noindex_is_on_by_default():
+    import tomllib
+    assert tomllib.loads((ROOT / "site.toml").read_text())["seo"]["noindex"] is True
 
 
 def test_ad_switch_shows_three_slots(tmp_path):

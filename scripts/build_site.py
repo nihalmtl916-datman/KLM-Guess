@@ -106,6 +106,7 @@ class Site:
         self.env.filters.update(rupees=rupees, long_date=long_date, short_date=short_date)
         self.env.globals.update(
             site=settings["site"], ads=settings["ads"], images=settings["images"],
+            noindex=settings["seo"]["noindex"],
             t=text, lang="en", base=self.base, tier_label=self.tier_label,
         )
         self.text = text
@@ -139,10 +140,12 @@ def search_data(draw: dict) -> dict:
     }
 
 
-def build(out: Path = OUT, show_ads: bool = None) -> int:
+def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None) -> int:
     settings = tomllib.loads((ROOT / "site.toml").read_text())
     if show_ads is not None:  # used by the tests
         settings["ads"]["show"] = show_ads
+    if noindex is not None:  # used by the tests
+        settings["seo"]["noindex"] = noindex
     text = tomllib.loads((ROOT / "i18n" / "en.toml").read_text())
     draws = load_draws()
     if not draws:
@@ -212,11 +215,14 @@ def build(out: Path = OUT, show_ads: bool = None) -> int:
         site.render(f"{page}.html", f"/{page}/")
     site.render("404.html", "/404.html", sitemap=False)
 
-    # sitemap.xml and robots.txt
-    (out / "sitemap.xml").write_text(
-        site.env.get_template("sitemap.xml").render(pages=site.pages))
-    (out / "robots.txt").write_text(
-        f"User-agent: *\nAllow: /\n\nSitemap: {site.base}/sitemap.xml\n")
+    # sitemap.xml and robots.txt (no sitemap while the site is set to noindex)
+    if settings["seo"]["noindex"]:
+        (out / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
+    else:
+        (out / "sitemap.xml").write_text(
+            site.env.get_template("sitemap.xml").render(pages=site.pages))
+        (out / "robots.txt").write_text(
+            f"User-agent: *\nAllow: /\n\nSitemap: {site.base}/sitemap.xml\n")
 
     print(f"Built {len(site.pages)} pages ({len(draws)} draws, {len(lotteries)} lotteries) "
           f"into {out}/")

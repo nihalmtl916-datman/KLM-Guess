@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ site.name }}{% endblock %}</title>
 <meta name="description" content="{% block description %}{% endblock %}">
-<link rel="canonical" href="{{ canonical }}">
+{% if noindex %}<meta name="robots" content="noindex">
+{% endif %}<link rel="canonical" href="{{ canonical }}">
 <meta name="theme-color" content="#0b5d3b">
 <meta property="og:site_name" content="{{ site.name }}">
 <meta property="og:type" content="website">
