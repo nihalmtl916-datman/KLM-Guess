@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ draw.lottery }} {{ draw.code }} Result {{ draw.date | short_date }}{% if is_home %} | Kerala Lottery Result Today{% endif %} | {{ site.name }}{% endblock %}
+{% block description %}{{ draw.lottery }} lottery {{ draw.code }} result for {{ draw.date | long_date }}. 1st prize {{ draw.first_amount | rupees }}: {{ draw.first_prize }}. All prize tiers and winning numbers.{% endblock %}
+{% block main %}
+{% if is_home %}<p class="eyebrow">{{ t.latest_heading }}</p>{% endif %}
+<h1>{{ draw.lottery }} {{ draw.code }} Result</h1>
+<p class="meta">{{ t.draw_held_on }} <time datetime="{{ draw.date }}">{{ draw.date | long_date }}</time>, 3:00 PM.
+  <a href="/lottery/{{ draw.slug }}/">{{ t.all_draws_of }} {{ draw.lottery }}</a></p>
+{{ m.ad("top") }}
+<div class="prizes">
+{% set half = (draw.tiers | length) // 2 %}
+{% for tier in draw.tiers %}
+{{ m.tier_block(tier, tier_label, t) }}
+{% if loop.index == half %}{{ m.ad("mid") }}{% endif %}
+{% endfor %}
+</div>
+{% if draw.next_draw_date %}<p class="meta">{{ t.next_draw }}: <time datetime="{{ draw.next_draw_date }}">{{ draw.next_draw_date | long_date }}</time></p>{% endif %}
+<nav class="pager" aria-label="Draws">
+  {% if prev_draw %}<a rel="prev" href="/result/{{ prev_draw.date }}/">&larr; {{ t.previous_draw }}: {{ prev_draw.lottery }} {{ prev_draw.code }}</a>{% endif %}
+  {% if next_draw %}<a rel="next" href="/result/{{ next_draw.date }}/">{{ t.next_draw_link }}: {{ next_draw.lottery }} {{ next_draw.code }} &rarr;</a>{% endif %}
+</nav>
+{% if recent %}
+<h2>{{ t.recent_results }}</h2>
+<ul class="draw-list">
+{% for d in recent %}{{ m.draw_row(d, t) }}{% endfor %}
+</ul>
+<p><a href="/archive/">{{ t.nav_archive }} &rarr;</a></p>
+{% endif %}
+{% endblock %}

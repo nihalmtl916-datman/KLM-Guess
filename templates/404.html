@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Page not found | {{ site.name }}{% endblock %}
+{% block description %}This page does not exist. See the latest Kerala lottery result or the archive.{% endblock %}
+{% block main %}
+<h1>Page not found</h1>
+<p>There is no page at this address. There may have been no draw on that date.</p>
+<p><a href="/">{{ t.nav_latest }}</a> · <a href="/archive/">{{ t.nav_archive }}</a> · <a href="/search/">{{ t.nav_search }}</a></p>
+{% endblock %}

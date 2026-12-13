@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Terms of Use | {{ site.name }}{% endblock %}
+{% block description %}Terms of use for {{ site.name }}: results are for information only and must be verified with the official source.{% endblock %}
+{% block main %}
+<h1>Terms of Use</h1>
+<p>By using {{ site.name }} you agree to these terms.</p>
+<h2>Information only</h2>
+<p>Results on this site are for information only. They are copied automatically from official result documents and may contain errors or delays. The official result published by the Department of Kerala State Lotteries and the Kerala Government Gazette is the only valid result.</p>
+<h2>No responsibility for losses</h2>
+<p>We are not responsible for any loss or decision made based on information on this site. Always check your ticket with the official source before claiming a prize or throwing a ticket away.</p>
+<h2>Not affiliated</h2>
+<p>This site is not run by, endorsed by or connected to the Government of Kerala. We do not sell tickets or accept bets.</p>
+<h2>Changes</h2>
+<p>We may change these terms at any time. The current version is always on this page.</p>
+<h2>Contact</h2>
+<p><a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a></p>
+{% endblock %}
