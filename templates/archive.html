@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Kerala Lottery Results Archive | {{ site.name }}{% endblock %}
+{% block description %}Archive of past Kerala lottery results by month and by lottery, with every prize tier and winning number.{% endblock %}
+{% block main %}
+<h1>{{ t.archive_heading }}</h1>
+{{ m.ad("top") }}
+<h2>{{ t.lotteries_heading }}</h2>
+<ul class="chips">
+{% for lot in lotteries %}<li><a href="/lottery/{{ lot.slug }}/">{{ lot.name }}</a> <small>({{ lot.count }})</small></li>{% endfor %}
+</ul>
+{% for month in months %}
+<h2 id="{{ month.id }}">{{ month.label }}</h2>
+<ul class="draw-list">
+{% for d in month.draws %}{{ m.draw_row(d, t) }}{% endfor %}
+</ul>
+{% endfor %}
+{% endblock %}

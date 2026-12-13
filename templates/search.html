@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Check Kerala Lottery Ticket Number | {{ site.name }}{% endblock %}
+{% block description %}Check your Kerala lottery ticket: pick the draw date and enter your full ticket number or its last 4 digits to see if it won.{% endblock %}
+{% block main %}
+<h1>{{ t.search_heading }}</h1>
+<p>{{ t.search_intro }}</p>
+<form id="ticket-search" class="search" autocomplete="off">
+  <label for="draw">{{ t.search_date }}</label>
+  <select id="draw" name="draw">
+    {% for d in draws %}<option value="{{ d.date }}">{{ d.date | short_date }} – {{ d.lottery }} {{ d.code }}</option>{% endfor %}
+  </select>
+  <label for="ticket">{{ t.search_ticket }}</label>
+  <input id="ticket" name="ticket" inputmode="text" maxlength="12" placeholder="KU 662632 or 2632" required>
+  <button type="submit">{{ t.search_button }}</button>
+</form>
+<div id="search-result" class="search-result" aria-live="polite"></div>
+<script type="application/json" id="search-text">{{ search_text | tojson }}</script>
+<noscript><p>{{ t.search_noscript }}</p></noscript>
+{{ m.ad("top") }}
+{% endblock %}
+{% block scripts %}<script src="/static/js/search.js" defer></script>{% endblock %}

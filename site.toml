@@ -1,0 +1,27 @@
+# Site settings: the one place to change the name, address and switches.
+
+[site]
+name = "Kerala Lottery Results"          # placeholder until you pick a name
+base_url = "https://klm-guess.pages.dev"   # change when you add a domain
+contact_email = "contact@example.com"      # placeholder: put your real address here
+default_language = "en"
+languages = ["en"]                         # Phase 3 adds "ml" (served under /ml/)
+
+[seo]
+# true: every page asks search engines not to index it (noindex tag,
+# "Disallow: /" in robots.txt, no sitemap.xml). Set to false at launch.
+noindex = true
+
+[ads]
+show = false        # true shows the three reserved ad spaces (still no ad code)
+
+[images]
+# Shown below the main content on every page, lazy-loaded.
+header = "static/img/header"   # header-600.webp and header-1200.webp
+header_alt = "Placeholder image. Replace with a Kerala lottery ticket photo (dummy numbers)."
+share = "static/img/share.jpg" # 1200x630 preview for WhatsApp and other apps
+
+[predictions]
+# Phase 2 (not built yet).
+enabled = false
+per_draw = 30

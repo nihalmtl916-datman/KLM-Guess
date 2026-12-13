@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Contact | {{ site.name }}{% endblock %}
+{% block description %}How to contact {{ site.name }} about a result, a mistake on the site, or anything else.{% endblock %}
+{% block main %}
+<h1>Contact</h1>
+<p>Found a mistake in a result, or have a question about the site? Email us:</p>
+<p class="contact-email"><a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a></p>
+<p>We cannot help with claiming prizes. For prize claims, please contact the Department of Kerala State Lotteries.</p>
+{% endblock %}

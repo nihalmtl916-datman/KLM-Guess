@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy | {{ site.name }}{% endblock %}
+{% block description %}Privacy policy of {{ site.name }}: what data is collected when you visit, and how advertising cookies may be used.{% endblock %}
+{% block main %}
+<h1>Privacy Policy</h1>
+<p>This policy explains what happens to your information when you use {{ site.name }}.</p>
+<h2>What we collect</h2>
+<p>We do not ask you to create an account or give your name. The ticket search runs in your own browser: the ticket number you type is not sent to us.</p>
+<p>Our hosting provider, Cloudflare, keeps standard technical logs (such as IP address, browser type and the pages requested) to run and protect the site.</p>
+<h2>Cookies and advertising</h2>
+<p>The site does not set its own tracking cookies. We may show advertising in future. Ad providers such as Google may then use cookies to show ads based on your visits to this and other websites. You can turn off personalised ads in <a href="https://adssettings.google.com/" rel="nofollow noopener" target="_blank">Google Ads Settings</a>. This policy will be updated when ads are added.</p>
+<h2>Links to other sites</h2>
+<p>We link to the official Kerala State Lotteries website. Their own privacy policies apply there.</p>
+<h2>Contact</h2>
+<p>Questions about this policy: <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>.</p>
+{% endblock %}
