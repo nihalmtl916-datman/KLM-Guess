@@ -40,7 +40,6 @@ def test_every_page_has_the_basics(site):
         assert re.search(r'<meta name="description" content="[^"]{30,}">', html), p
         assert '<link rel="canonical" href="https://klm-guess.pages.dev/' in html, p
         assert "not affiliated with the Government of Kerala" in html, p
-        assert 'loading="lazy"' in html and 'alt="' in html, p
         assert "ad-slot" not in html, p  # ads off by default
         assert 'name="robots"' not in html, p
 
@@ -53,7 +52,7 @@ def test_canonical_matches_path(site):
 def test_bumper_tiers_render(site):
     page = (site / "result" / "2026-09-26" / "index.html").read_text()
     assert "Thiruvonam Bumper BR-111" in page
-    assert page.count('class="tier"') == 10
+    assert len(re.findall(r'class="tier( tier-first)?"', page)) == 10
     assert "₹30,00,00,000" in page
 
 
@@ -70,6 +69,63 @@ def test_search_data(site):
         data = json.loads((site / "data" / "draws" / f"{d}.json").read_text())
         assert data["tiers"][0]["tier"] == "1st"
         assert "raw_text" not in data
+
+
+def test_menu(site):
+    html = (site / "index.html").read_text()
+    nav = re.search(r'<nav aria-label="Main">(.*?)</nav>', html, re.S)[1]
+    assert re.findall(r">([^<]+)</a>", nav) == ["Latest result", "Archive", "Search"]
+    assert "/predictions/" not in html  # hidden until that page exists
+
+
+def test_strip_and_inline_check_on_draw_pages(site):
+    newest = DRAWS[-3:][::-1]
+    for d in [None] + DRAWS[-5:]:
+        page = site / ("index.html" if d is None else f"result/{d}/index.html")
+        html = page.read_text()
+        strip = re.search(r'<nav class="strip".*?</nav>', html, re.S)[0]
+        assert re.findall(r'data-date="([\d-]+)"', strip) == newest, page
+        current = re.findall(r'data-date="([\d-]+)" aria-current="page"', strip)
+        assert current == ([newest[0]] if d is None else [d] if d in newest else []), page
+        here = newest[0] if d is None else d
+        assert f'<form class="ticket-check" data-draw="draw-{here}"' in html, page
+        data = json.loads(re.search(rf'id="draw-{here}">(.*?)</script>', html)[1])
+        assert data["date"] == here and data["tiers"][0]["tier"] == "1st"
+
+
+def test_strip_labels_have_no_year(site):
+    strip = re.search(r'<nav class="strip".*?</nav>', (site / "index.html").read_text(), re.S)[0]
+    for label in re.findall(r'aria-current="page">([^<]+)<|data-date="[\d-]+">([^<]+)<', strip):
+        text = "".join(label)
+        assert re.fullmatch(r"\d{1,2} [A-Z][a-z]+", text), text
+
+
+def test_placeholder_when_no_lottery_image(site):
+    html = (site / "result" / "2026-12-12" / "index.html").read_text()
+    assert '<div class="lottery-image placeholder" role="img" aria-label="Karunya lottery">Karunya</div>' in html
+    assert "og:image\" content=\"https://klm-guess.pages.dev/static/img/share.jpg" in html
+
+
+def test_lottery_image_used_when_present(tmp_path, monkeypatch):
+    real = build_site.lottery_image
+    monkeypatch.setattr(build_site, "lottery_image", lambda slug, name, images: (
+        {"src": "/static/img/lottery/karunya", "share": "static/img/lottery/karunya-share.jpg",
+         "alt": "Karunya lottery ticket"} if slug == "karunya" else real(slug, name, images)))
+    build_site.build(out=tmp_path, show_ads=False, noindex=False)
+    html = (tmp_path / "result" / "2026-12-12" / "index.html").read_text()
+    assert 'srcset="/static/img/lottery/karunya-600.webp 600w' in html
+    assert 'fetchpriority="high"' in html and 'loading="lazy"' not in html
+    assert 'alt="Karunya lottery ticket"' in html
+    assert "https://klm-guess.pages.dev/static/img/lottery/karunya-share.jpg" in html
+    lottery = (tmp_path / "lottery" / "karunya" / "index.html").read_text()
+    assert "karunya-1200.webp" in lottery
+
+
+def test_css_is_black_and_white():
+    css = re.sub(r"/\*.*?\*/", "", (ROOT / "static" / "css" / "site.css").read_text(), flags=re.S)
+    colours = set(re.findall(r"#[0-9a-fA-F]{3,6}\b", css))
+    assert colours <= {"#000", "#fff"}, colours
+    assert "gradient" not in css and "animation" not in css and "transition" not in css
 
 
 def test_noindex_switch(tmp_path):

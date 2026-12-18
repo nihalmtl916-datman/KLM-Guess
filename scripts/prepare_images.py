@@ -1,53 +1,66 @@
-"""Make the site's images from one photo, resized and compressed.
+"""Make the site's images, resized and compressed. Run once, then commit the outputs.
 
-    python scripts/prepare_images.py path/to/photo.jpg   # your photo
-    python scripts/prepare_images.py --placeholder       # plain placeholder
+    python scripts/prepare_images.py karunya path/to/karunya.jpg   # one lottery
+    python scripts/prepare_images.py --default                     # site-wide share image
 
-Writes:
-  static/img/header-600.webp, header-1200.webp  (3:1, shown below the content)
-  static/img/share.jpg                          (1200x630, WhatsApp preview)
+A lottery's photo (2:1, at least 1200x600) becomes, in static/img/lottery/:
+  <slug>-600.webp, <slug>-1200.webp   shown above the title (2:1)
+  <slug>-share.jpg                     1200x630 WhatsApp preview
+--default writes static/img/share.jpg (plain black and white, site name).
 
-The photo is centre-cropped to each shape. Run once, then commit the outputs.
-Needs Pillow (in requirements-dev.txt); the site build itself does not.
+Photos are centre-cropped to each shape. Needs Pillow (requirements-dev.txt);
+the site build itself does not.
 """
 
 import sys
+import tomllib
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-OUT = Path(__file__).resolve().parent.parent / "static" / "img"
+ROOT = Path(__file__).resolve().parent.parent
+IMG = ROOT / "static" / "img"
 
 
-def placeholder(size) -> Image.Image:
-    w, h = size
-    img = Image.new("RGB", size, "#0b5d3b")
+def save_lottery(slug: str, photo: Path) -> list:
+    src = ImageOps.exif_transpose(Image.open(photo)).convert("RGB")
+    if src.width < 1200 or src.height < 600:
+        print(f"Warning: {photo.name} is {src.width}x{src.height}; 1200x600 or larger looks sharper.")
+    out = IMG / "lottery"
+    out.mkdir(parents=True, exist_ok=True)
+    files = []
+    for width in (600, 1200):
+        f = out / f"{slug}-{width}.webp"
+        ImageOps.fit(src, (width, width // 2), Image.LANCZOS).save(f, "WEBP", quality=75, method=6)
+        files.append(f)
+    f = out / f"{slug}-share.jpg"
+    ImageOps.fit(src, (1200, 630), Image.LANCZOS).save(
+        f, "JPEG", quality=80, optimize=True, progressive=True)
+    return files + [f]
+
+
+def save_default() -> list:
+    name = tomllib.loads((ROOT / "site.toml").read_text())["site"]["name"]
+    img = Image.new("RGB", (1200, 630), "white")
     draw = ImageDraw.Draw(img)
-    for y in range(h):  # simple vertical gradient
-        shade = int(40 * y / h)
-        draw.line([(0, y), (w, y)], fill=(11 + shade, 93 + shade, 59 + shade))
-    text = "Image placeholder"
-    font = ImageFont.load_default(size=max(24, h // 8))
-    box = draw.textbbox((0, 0), text, font=font)
-    draw.text(((w - box[2]) / 2, (h - box[3]) / 2), text, fill="white", font=font)
-    return img
+    draw.rectangle([20, 20, 1179, 609], outline="black", width=6)
+    font = ImageFont.load_default(size=72)
+    box = draw.textbbox((0, 0), name, font=font)
+    draw.text(((1200 - box[2]) / 2, (630 - box[3]) / 2), name, fill="black", font=font)
+    f = IMG / "share.jpg"
+    img.save(f, "JPEG", quality=85, optimize=True)
+    return [f]
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
+    if sys.argv[1:] == ["--default"]:
+        files = save_default()
+    elif len(sys.argv) == 3:
+        files = save_lottery(sys.argv[1], Path(sys.argv[2]))
+    else:
         sys.exit(__doc__)
-    OUT.mkdir(parents=True, exist_ok=True)
-    src = None if sys.argv[1] == "--placeholder" else Image.open(sys.argv[1]).convert("RGB")
-
-    def shape(size):
-        return placeholder(size) if src is None else ImageOps.fit(src, size, Image.LANCZOS)
-
-    for width in (600, 1200):
-        shape((width, width // 3)).save(OUT / f"header-{width}.webp", "WEBP", quality=72, method=6)
-    shape((1200, 630)).save(OUT / "share.jpg", "JPEG", quality=80, optimize=True, progressive=True)
-
-    for f in sorted(OUT.glob("header-*.webp")) + [OUT / "share.jpg"]:
-        print(f"{f.relative_to(OUT.parent.parent)}: {f.stat().st_size // 1024} KB")
+    for f in files:
+        print(f"{f.relative_to(ROOT)}: {f.stat().st_size // 1024} KB")
     return 0
 
 

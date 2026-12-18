@@ -57,8 +57,26 @@ def long_date(iso: str) -> str:
     return f"{d.day} {d:%B %Y} ({d:%A})"
 
 
+def day_month(iso: str) -> str:
+    """'2026-12-16' -> '16 December' (no year)."""
+    d = date.fromisoformat(iso)
+    return f"{d.day} {d:%B}"
+
+
 def short_date(iso: str) -> str:
     return date.fromisoformat(iso).strftime("%d-%m-%Y")
+
+
+def lottery_image(slug: str, name: str, images: dict):
+    """The lottery's own image if it has been added, else None (placeholder box)."""
+    folder = images["lottery_dir"]
+    if not (ROOT / folder / f"{slug}-1200.webp").exists():
+        return None
+    return {
+        "src": f"/{folder}/{slug}",
+        "share": f"{folder}/{slug}-share.jpg",
+        "alt": f"{name} lottery ticket design with the name in Malayalam (sample, dummy numbers)",
+    }
 
 
 def load_draws() -> list:
@@ -103,10 +121,16 @@ class Site:
             trim_blocks=True,
             lstrip_blocks=True,
         )
-        self.env.filters.update(rupees=rupees, long_date=long_date, short_date=short_date)
+        self.env.filters.update(rupees=rupees, long_date=long_date, short_date=short_date,
+                                day_month=day_month)
         self.env.globals.update(
             site=settings["site"], ads=settings["ads"], images=settings["images"],
             noindex=settings["seo"]["noindex"],
+            predictions_enabled=settings["predictions"]["enabled"],
+            search_text=dict(
+                {k: v for k, v in text.items() if k.startswith(("search_", "check_", "strip_"))},
+                cons=text["cons"],
+            ),
             t=text, lang="en", base=self.base, tier_label=self.tier_label,
         )
         self.text = text
@@ -168,25 +192,37 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None) -> int:
         key=lambda x: (x["is_bumper"], x["name"]),
     )
 
+    images = settings["images"]
+    for d in draws:
+        d["image"] = lottery_image(d["slug"], d["lottery"], images)
+    strip = draws[:3]  # "Today / Yesterday / 16 December" links (labels set in the browser)
+
+    def draw_page(path, d, **ctx):
+        site.render(
+            "result.html", path, lastmod=d["date"], draw=d, strip=strip,
+            draw_json=search_data(d),
+            share_image=d["image"]["share"] if d["image"] else None, **ctx,
+        )
+
     # Home: latest result
-    site.render("result.html", "/", lastmod=latest["date"], draw=latest, is_home=True,
-                recent=draws[1:8], prev_draw=draws[1] if len(draws) > 1 else None,
-                next_draw=None)
+    draw_page("/", latest, is_home=True, recent=draws[1:8],
+              prev_draw=draws[1] if len(draws) > 1 else None, next_draw=None)
 
     # One page per draw date
     for i, d in enumerate(draws):
-        site.render(
-            "result.html", f"/result/{d['date']}/", lastmod=d["date"], draw=d,
-            is_home=False, recent=[],
+        draw_page(
+            f"/result/{d['date']}/", d, is_home=False, recent=[],
             prev_draw=draws[i + 1] if i + 1 < len(draws) else None,
             next_draw=draws[i - 1] if i > 0 else None,
         )
 
     # One page per lottery
     for lot in lotteries:
+        image = lot["latest"]["image"]
         site.render("lottery.html", f"/lottery/{lot['slug']}/",
                     lastmod=lot["latest"]["date"], lottery=lot,
-                    draws=by_lottery[lot["slug"]])
+                    draws=by_lottery[lot["slug"]], image=image,
+                    share_image=image["share"] if image else None)
 
     # Archive by month, plus the list of lotteries
     months = [
@@ -205,10 +241,7 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None) -> int:
     (out / "data" / "index.json").write_text(json.dumps(
         [{"date": d["date"], "code": d["code"], "lottery": d["lottery"]} for d in draws],
         separators=(",", ":"), ensure_ascii=False))
-    search_text = {k: v for k, v in text.items() if k.startswith("search_")}
-    search_text.update(cons=text["cons"])
-    site.render("search.html", "/search/", lastmod=latest["date"], draws=draws,
-                search_text=search_text)
+    site.render("search.html", "/search/", lastmod=latest["date"], draws=draws)
 
     # Info pages
     for page in ("about", "contact", "privacy", "terms"):

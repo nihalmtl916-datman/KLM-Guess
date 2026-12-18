@@ -2,7 +2,8 @@
 
 nav_latest = "Latest result"
 nav_archive = "Archive"
-nav_search = "Check your ticket"
+nav_search = "Search"
+nav_predictions = "Predictions"
 nav_lotteries = "Lotteries"
 footer_about = "About"
 footer_contact = "Contact"
@@ -38,14 +39,17 @@ search_ticket = "Ticket number or last 4 digits"
 search_button = "Check"
 search_noscript = "Ticket search needs JavaScript. You can also open the result page for your draw date and look for your number."
 
-# Ticket search messages ({ticket}, {prize}, {amount}, {digits}, {draw} are filled in)
-search_bad_input = "Enter a full ticket like KU 662632, or just the last 4 digits like 2632."
-search_won = "{ticket} won the {prize} prize ({amount})."
-search_ending_wins = "Tickets ending with {digits} win the {prize} prize ({amount})."
-search_full_only = "{prize} prize: {ticket} ends with {digits}. Only that exact full ticket wins it."
-search_full_only_many = "{prize} prize: {count} tickets end with {digits} ({ticket}). Only those exact full tickets win."
-search_no_ending = "No prize for tickets ending with {digits} in {draw}."
-search_no_prize = "No prize for {ticket} in {draw}."
-search_verify = "Always verify with the official result before claiming."
-search_open_result = "Open full result"
-search_load_error = "Could not load this draw. Please check your connection and try again."
+# Ticket check messages ({ticket}, {prize}, {amount}, {digits} are filled in)
+check_label = "Check your ticket: full number or last 4 digits"
+check_bad_input = "Enter a full ticket like KU 662632, or just the last 4 digits like 2632."
+check_won = "{ticket} WON the {prize} prize: {amount}."
+check_not_won = "{ticket} is not a winning number in this draw."
+check_ending_won = "Tickets ending with {digits} WON the {prize} prize: {amount}."
+check_ending_not_won = "{digits} is not a winning ending in this draw."
+check_need_full = "4 digits only check the \"tickets ending with\" prizes. For the 1st prize and the other full-number prizes, enter your full ticket (for example KU 662632)."
+check_verify = "Always verify with the official result before claiming."
+check_load_error = "Could not load this draw. Please check your connection and try again."
+
+# Latest-draws strip
+strip_today = "Today"
+strip_yesterday = "Yesterday"
