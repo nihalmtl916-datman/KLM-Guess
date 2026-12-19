@@ -2,7 +2,7 @@
 
 [site]
 name = "Kerala Lottery Results"          # placeholder until you pick a name
-base_url = "https://klm-guess.pages.dev"   # change when you add a domain
+base_url = "https://klm-guess.nihalmtl916.workers.dev"   # change when you add a domain
 contact_email = "contact@example.com"      # placeholder: put your real address here
 default_language = "en"
 languages = ["en"]                         # Phase 3 adds "ml" (served under /ml/)
