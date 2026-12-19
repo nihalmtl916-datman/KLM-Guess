@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ p.lottery_name }} Predictions {{ p.draw_date | short_date }} (random numbers) | {{ site.name }}{% endblock %}
+{% block description %}{{ p.count }} random numbers for {{ p.lottery_name }} on {{ p.draw_date | long_date }}{% if p.score %}: {{ p.score.count }} of {{ p.count }} matched{% endif %}. Not real predictions.{% endblock %}
+{% block main %}
+<p class="eyebrow"><a href="/predictions/">{{ t.pred_back }}</a></p>
+<h1>{{ t.pred_one_heading | replace("{lottery}", p.lottery_name) | replace("{date}", p.draw_date | long_date) }}</h1>
+{{ m.pred_disclaimer(t) }}
+{{ m.pred_card(p, t, full=True) }}
+<p class="pred-rule">{{ t.pred_rule }}</p>
+{% endblock %}

@@ -14,6 +14,9 @@ Catch-up run (--catchup, ~9 AM IST next morning):
   - Fetch every unsaved draw from the last 7 days (10 s pause between PDFs).
   - Alert if yesterday's draw or any draw on the list from that week is still missing.
 
+The catch-up also writes data/no_draw/<date>.json for a day that has predictions
+but no draw: only when the official list shows a later draw and none on that date.
+
 A draw whose PDF fails a safety check gets a note in data/rejected/ and an
 alert straight away. Both runs then skip it (no more downloads). To retry:
 fix the parser, delete the note, then run the catch-up.
@@ -22,6 +25,7 @@ Writes saved / alert / message to $GITHUB_OUTPUT when run in Actions.
 Exit code 1 only when something actually went wrong (not for "not yet").
 """
 
+import json
 import os
 import sys
 import time
@@ -29,6 +33,10 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import fetch_result as fr
+
+ROOT = fr.OUT_DIR.parent.parent
+PREDICTIONS_DIR = ROOT / "data" / "predictions"
+NO_DRAW_DIR = ROOT / "data" / "no_draw"
 
 IST = ZoneInfo("Asia/Kolkata")
 CUTOFF = (19, 55)  # 7:55 PM IST: the 8 PM run is the last one
@@ -106,10 +114,36 @@ def watch(clock=lambda: datetime.now(IST), sleep=time.sleep) -> tuple:
         sleep(WATCH_SECONDS)
 
 
+def mark_no_draws(rows: list, today: str, now: datetime) -> list:
+    """Note predicted days with no draw. Only when the official list shows a
+    later draw and none on that date (and the list reaches back that far)."""
+    listed = {r["draw_date"] for r in rows}
+    if not listed:
+        return []
+    marked = []
+    for p in sorted(PREDICTIONS_DIR.glob("*.json")):
+        day = p.name[:10]
+        note = NO_DRAW_DIR / f"{day}.json"
+        if (day >= today or day in listed or note.exists() or saved_for(day)
+                or not (min(listed) < day < max(listed))):
+            continue
+        NO_DRAW_DIR.mkdir(parents=True, exist_ok=True)
+        later = min(d for d in listed if d > day)
+        note.write_text(json.dumps({
+            "date": day,
+            "reason": f"The official result list has no draw on {day}; the next draw on it is {later}.",
+            "checked_at_ist": now.isoformat(timespec="seconds"),
+        }, indent=2) + "\n")
+        print(f"No draw held on {day}: noted in data/no_draw/{note.name}")
+        marked.append(day)
+    return marked
+
+
 def catchup(today: datetime) -> tuple:
     """Catch-up run. Returns (number saved, list of error lines, rejected now)."""
     since = (today - timedelta(days=CATCHUP_DAYS)).isoformat()
     rows = fr.all_rows(fr.get(fr.LIST_URL).text)
+    marked = mark_no_draws(rows, today.isoformat(), datetime.now(IST))
     missing = [
         r for r in rows
         if since <= r["draw_date"] < today.isoformat()
@@ -129,7 +163,7 @@ def catchup(today: datetime) -> tuple:
             rejected += isinstance(exc, fr.CheckFailed)
             errors.append(f"{row['draw_date']} {row['draw_code']}: {exc}")
             print(f"Failed {row['draw_date']} {row['draw_code']}: {exc}")
-    return saved, errors, rejected
+    return saved + len(marked), errors, rejected
 
 
 def write_outputs(saved: bool, alert: bool, message: str) -> None:

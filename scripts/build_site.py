@@ -16,13 +16,18 @@ import subprocess
 import sys
 import tomllib
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = ROOT / "data" / "results"
+PREDICTIONS_DIR = ROOT / "data" / "predictions"
+NO_DRAW_DIR = ROOT / "data" / "no_draw"
+PREDICTIONS_DAYS = 30  # the site shows the last 30 days; the repo keeps everything
+IST = ZoneInfo("Asia/Kolkata")
 OUT = ROOT / "site"
 
 TIER_ORDER = ["1st", "Cons", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th",
@@ -111,6 +116,59 @@ def load_draws() -> list:
     return draws
 
 
+# --- Predictions -----------------------------------------------------------------
+
+def winning_fours(tiers: list) -> dict:
+    """Last four digits -> prize tiers they win in, in prize order.
+
+    The counting rule: the last four digits of every full ticket in any tier,
+    plus every "ending with" number. A number is counted once, whatever its tiers.
+    """
+    fours = defaultdict(list)
+    for t in tiers:
+        for four in [x[-4:] for x in t["tickets"]] + list(t["endings"]):
+            if t["tier"] not in fours[four]:
+                fours[four].append(t["tier"])
+    return fours
+
+
+def score(numbers: list, tiers: list) -> dict:
+    fours = winning_fours(tiers)
+    matched = {n: fours[n] for n in numbers if n in fours}
+    return {"matched": matched, "count": len(matched)}
+
+
+def load_predictions(draws: list, today: str) -> list:
+    """Predictions from the last PREDICTIONS_DAYS days (and upcoming), newest first,
+    each with its state: scored / pending / no_draw / not_available / other_draw."""
+    by_date = {d["date"]: d for d in draws}
+    since = (date.fromisoformat(today) - timedelta(days=PREDICTIONS_DAYS)).isoformat()
+    out = []
+    for f in sorted(PREDICTIONS_DIR.glob("*.json"), reverse=True):
+        p = json.loads(f.read_text())
+        if p["draw_date"] < since:
+            continue
+        p["lottery_name"] = lottery_display(p["lottery"])
+        p["sorted"] = sorted(p["numbers"])
+        p["generated_ist"] = datetime.fromisoformat(p["generated_at_ist"])
+        draw = by_date.get(p["draw_date"])
+        p["draw"] = draw
+        p["score"] = None
+        if draw and draw["slug"] == slugify(p["lottery_name"]):
+            p["state"] = "scored"
+            p["score"] = score(p["numbers"], draw["tiers"])
+        elif draw:
+            p["state"] = "other_draw"  # a different lottery was drawn that day: not scored
+        elif (NO_DRAW_DIR / f"{p['draw_date']}.json").exists():
+            p["state"] = "no_draw"
+        elif p["draw_date"] >= today:
+            p["state"] = "pending"
+        else:
+            p["state"] = "not_available"
+        out.append(p)
+    return out
+
+
 # --- Build ----------------------------------------------------------------------
 
 class Site:
@@ -126,7 +184,7 @@ class Site:
             lstrip_blocks=True,
         )
         self.env.filters.update(rupees=rupees, long_date=long_date, short_date=short_date,
-                                day_month=day_month)
+                                day_month=day_month, tier_label=self.tier_label)
         self.env.globals.update(
             site=settings["site"], ads=settings["ads"], images=settings["images"],
             noindex=settings["seo"]["noindex"],
@@ -180,7 +238,9 @@ def build_css(out: Path) -> None:
     src.unlink()  # the source isn't served
 
 
-def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None) -> int:
+def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
+          today: str = None) -> int:
+    today = today or datetime.now(IST).date().isoformat()
     settings = tomllib.loads((ROOT / "site.toml").read_text())
     if show_ads is not None:  # used by the tests
         settings["ads"]["show"] = show_ads
@@ -209,8 +269,12 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None) -> int:
         key=lambda x: (x["is_bumper"], x["name"]),
     )
 
+    predictions = load_predictions(draws, today) if settings["predictions"]["enabled"] else []
+    predicted = {p["draw_date"] for p in predictions}
+
     images = settings["images"]
     for d in draws:
+        d["has_prediction"] = d["date"] in predicted
         d["image"] = lottery_image(d["slug"], d["lottery"], images)
     strip = draws[:3]  # "Today / Yesterday / 16 December" links (labels set in the browser)
 
@@ -260,6 +324,17 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None) -> int:
         separators=(",", ":"), ensure_ascii=False))
     site.render("search.html", "/search/", lastmod=latest["date"], draws=draws)
 
+    # Predictions: the next draw's numbers on top, then the last 30 days
+    if settings["predictions"]["enabled"]:
+        pending = [p for p in predictions if p["state"] == "pending"]
+        upcoming = pending[0] if pending else None
+        site.render("predictions.html", "/predictions/", lastmod=today,
+                    upcoming=upcoming, past=[p for p in predictions if p is not upcoming],
+                    per_draw=settings["predictions"]["per_draw"])
+        for p in predictions:
+            site.render("prediction.html", f"/predictions/{p['draw_date']}/",
+                        lastmod=p["draw_date"], p=p)
+
     # Info pages
     for page in ("about", "contact", "privacy", "terms"):
         site.render(f"{page}.html", f"/{page}/")
@@ -274,7 +349,8 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None) -> int:
         (out / "robots.txt").write_text(
             f"User-agent: *\nAllow: /\n\nSitemap: {site.base}/sitemap.xml\n")
 
-    print(f"Built {len(site.pages)} pages ({len(draws)} draws, {len(lotteries)} lotteries) "
+    print(f"Built {len(site.pages)} pages ({len(draws)} draws, {len(lotteries)} lotteries, "
+          f"{len(predictions)} predictions) "
           f"into {out}/")
     return 0
 

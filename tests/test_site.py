@@ -38,7 +38,7 @@ def test_every_page_has_the_basics(site):
         assert '<html lang="en">' in html, p
         assert re.search(r"<title>[^<]{10,}</title>", html), p
         assert re.search(r'<meta name="description" content="[^"]{30,}">', html), p
-        assert '<link rel="canonical" href="https://klm-guess.pages.dev/' in html, p
+        assert '<link rel="canonical" href="https://klm-guess.nihalmtl916.workers.dev/' in html, p
         assert "not affiliated with the Government of Kerala" in html, p
         assert "ad-slot" not in html, p  # ads off by default
         assert 'name="robots"' not in html, p
@@ -46,7 +46,7 @@ def test_every_page_has_the_basics(site):
 
 def test_canonical_matches_path(site):
     page = (site / "result" / DRAWS[0] / "index.html").read_text()
-    assert f'href="https://klm-guess.pages.dev/result/{DRAWS[0]}/"' in page
+    assert f'href="https://klm-guess.nihalmtl916.workers.dev/result/{DRAWS[0]}/"' in page
 
 
 def test_bumper_tiers_render(site):
@@ -61,7 +61,7 @@ def test_sitemap_and_robots(site):
     for d in DRAWS:
         assert f"/result/{d}/</loc>" in sitemap
     assert "404" not in sitemap
-    assert "Sitemap: https://klm-guess.pages.dev/sitemap.xml" in (site / "robots.txt").read_text()
+    assert "Sitemap: https://klm-guess.nihalmtl916.workers.dev/sitemap.xml" in (site / "robots.txt").read_text()
 
 
 def test_search_data(site):
@@ -74,8 +74,15 @@ def test_search_data(site):
 def test_menu(site):
     html = (site / "index.html").read_text()
     nav = re.search(r'<nav aria-label="Main">(.*?)</nav>', html, re.S)[1]
-    assert re.findall(r">([^<]+)</a>", nav) == ["Latest result", "Archive", "Search"]
-    assert "/predictions/" not in html  # hidden until that page exists
+    assert re.findall(r">([^<]+)</a>", nav) == ["Latest result", "Archive", "Search", "Predictions"]
+
+
+def test_css_is_pure_black_and_white(site):
+    css = (site / "static" / "css" / "site.css").read_text()
+    css = css.replace("rgb(from red r g b)", "")  # Tailwind's feature test, not a colour
+    colours = set(re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|oklch\([^)]*\)|hsla?\([^)]*\)", css))
+    assert colours <= {"#000", "#fff", "#0000"}, colours  # #0000 = transparent
+    assert "gradient" not in css and "box-shadow:0 " not in css
 
 
 def test_strip_and_inline_check_on_draw_pages(site):
@@ -103,7 +110,7 @@ def test_strip_labels_have_no_year(site):
 def test_placeholder_when_no_lottery_image(site):
     html = (site / "result" / "2026-12-12" / "index.html").read_text()
     assert '<div class="lottery-image placeholder" role="img" aria-label="Karunya lottery">Karunya</div>' in html
-    assert "og:image\" content=\"https://klm-guess.pages.dev/static/img/share.jpg" in html
+    assert "og:image\" content=\"https://klm-guess.nihalmtl916.workers.dev/static/img/share.jpg" in html
 
 
 def test_lottery_image_used_when_present(tmp_path, monkeypatch):
@@ -116,7 +123,7 @@ def test_lottery_image_used_when_present(tmp_path, monkeypatch):
     assert 'srcset="/static/img/lottery/karunya-600.webp 600w' in html
     assert 'fetchpriority="high"' in html and 'loading="lazy"' not in html
     assert 'alt="Karunya lottery ticket"' in html
-    assert "https://klm-guess.pages.dev/static/img/lottery/karunya-share.jpg" in html
+    assert "https://klm-guess.nihalmtl916.workers.dev/static/img/lottery/karunya-share.jpg" in html
     lottery = (tmp_path / "lottery" / "karunya" / "index.html").read_text()
     assert "karunya-1200.webp" in lottery
 
