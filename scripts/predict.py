@@ -1,6 +1,7 @@
-"""Make the evening's predictions: N random four-digit numbers for tomorrow's draw.
+"""Make the evening's predictions (shown on the site as "Guessing"): N random
+four-digit numbers for tomorrow's draw.
 
-    python scripts/predict.py                         # scheduled run, ~9 PM IST
+    python scripts/predict.py                         # scheduled run, ~5:30 PM IST
     python scripts/predict.py --lottery "SAMRUDHI"    # manual run: you name the lottery
     python scripts/predict.py --lottery "..." --date 2026-12-20
 
@@ -11,6 +12,7 @@ patterns, no tuning, no re-rolling: the first draw is the one that is kept.
 Rules:
   - One file per draw: data/predictions/<date>-<lottery-slug>.json.
   - Never overwrite: if the file exists, do nothing (no alert).
+  - Never for a draw whose result is already saved.
   - Which lottery is tomorrow? Only when both agree:
       1. the weekday pattern of the saved regular draws (recent weeks, no bumpers), and
       2. that lottery's last result PDF says its next draw is tomorrow.
@@ -131,7 +133,20 @@ def main(argv=None) -> int:
     now = datetime.now(IST)
     day = date.fromisoformat(args.date) if args.date else now.date() + timedelta(days=1)
     if day <= now.date():
-        message = f"Not making predictions for {day}: the draw is today or already past."
+        message = f"Not making guesses for {day}: the draw is today or already past."
+        print(message)
+        write_outputs(False, True, message)
+        return 1
+
+    existing = sorted(PREDICTIONS_DIR.glob(f"{day.isoformat()}-*.json"))
+    if existing:  # backup runs: nothing to do, no alert
+        message = f"Already made: {existing[0].name}"
+        print(message)
+        write_outputs(False, False, message)
+        return 0
+
+    if any(RESULTS_DIR.glob(f"{day.isoformat()}-*.json")):
+        message = f"Not making guesses for {day}: its result is already saved."
         print(message)
         write_outputs(False, True, message)
         return 1
@@ -139,8 +154,8 @@ def main(argv=None) -> int:
     try:
         lottery = args.lottery.strip().upper() if args.lottery else tomorrows_lottery(day, load_results())
     except CantTell as exc:
-        message = f"Predictions for {day} skipped: can't tell which lottery is drawn. {exc} " \
-                  "Run 'Predictions' by hand with the lottery name if there is a draw."
+        message = f"Guesses for {day} skipped: can't tell which lottery is drawn. {exc} " \
+                  "Run 'Predictions' in GitHub Actions by hand with the lottery name if there is a draw."
         print(message)
         write_outputs(False, True, message)
         return 0
