@@ -1,6 +1,10 @@
 """Daily job: save each draw once, politely, and flag an alert when one is missing.
 
-Normal run (every 15 min, ~4:15 PM to 8 PM IST):
+Watch run (--watch, starts ~2:45 PM IST): repeats the normal run every
+5 minutes until the draw is saved, fails a check, or the 7:55 PM cutoff.
+GitHub often starts scheduled runs late, so one long run beats many short ones.
+
+Normal run (backup runs later in the evening, and manual runs):
   - Today's result already saved      -> stop, no network request.
   - List page not showing today's draw -> stop, try again next run (1 request).
   - Today's draw on the list           -> download PDF, check it, save it.
@@ -28,6 +32,7 @@ import fetch_result as fr
 
 IST = ZoneInfo("Asia/Kolkata")
 CUTOFF = (19, 55)  # 7:55 PM IST: the 8 PM run is the last one
+WATCH_SECONDS = 300  # 5 minutes between checks: one list-page request each
 CATCHUP_DAYS = 7
 PAUSE_SECONDS = 10
 
@@ -75,6 +80,30 @@ def run(today: str) -> tuple:
 
     out = fetch_and_save(row)
     return out, f"Saved {out.name}"
+
+
+def watch(clock=lambda: datetime.now(IST), sleep=time.sleep) -> tuple:
+    """Repeat run() every WATCH_SECONDS until done or the cutoff.
+
+    Network errors are retried on the next round; a failed safety check stops at once.
+    """
+    while True:
+        now = clock()
+        today = now.date().isoformat()
+        try:
+            out, status = run(today)
+            error = None
+        except fr.CheckFailed:
+            raise
+        except Exception as exc:
+            out, status, error = None, f"Error: {exc}", exc
+        print(f"{now:%H:%M} IST: {status}", flush=True)
+        done = out or saved_for(today) or rejected_for(today)
+        if done or (now.hour, now.minute) >= CUTOFF:
+            if error and not done:
+                raise error
+            return out, status
+        sleep(WATCH_SECONDS)
 
 
 def catchup(today: datetime) -> tuple:
@@ -139,12 +168,13 @@ def main() -> int:
 
     rejected = False
     try:
-        out, status = run(today.isoformat())
+        out, status = watch() if "--watch" in sys.argv else run(today.isoformat())
     except fr.CheckFailed as exc:  # alert now; later runs skip this draw
         out, status, error, rejected = None, f"Failed a safety check: {exc}", exc, True
     except Exception as exc:  # report, never crash silently
         out, status, error = None, f"Error: {exc}", exc
     print(status)
+    now = datetime.now(IST)  # a watch run ends hours after it started
     if rejected:
         alert = True
         message = (

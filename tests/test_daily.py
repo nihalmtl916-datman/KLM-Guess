@@ -94,3 +94,49 @@ def test_catchup_failed_check_alerts_and_notes(site, monkeypatch, tmp_path):
     rc, out = run_at(monkeypatch, tmp_path, datetime(2026, 9, 5, 9, 0), "--catchup")
     assert rc == 1 and out["alert"] == "true" and out["saved"] == "true"
     assert (fr.REJECTED_DIR / "2026-09-04-SK-68.txt").exists()
+
+
+def ticking(times):
+    """A clock that moves to the next time on every call (the last one repeats)."""
+    times = list(times)
+    return lambda: times.pop(0) if len(times) > 1 else times[0]
+
+
+def test_watch_waits_until_published(site, monkeypatch, tmp_path):
+    ist = daily.IST
+    # The list shows 4 Sep; the watch starts "yesterday" so it isn't published yet,
+    # then the clock moves to 4 Sep, when it is.
+    times = [datetime(2026, 9, 3, 19, 40, tzinfo=ist), datetime(2026, 9, 4, 15, 30, tzinfo=ist)]
+    naps = []
+    out, status = daily.watch(clock=ticking(times), sleep=naps.append)
+    assert out.name == "2026-09-04-SK-68.json" and naps == [daily.WATCH_SECONDS]
+
+
+def test_watch_stops_at_cutoff(site, monkeypatch, tmp_path):
+    ist = daily.IST
+    times = [datetime(2026, 9, 5, h, m, tzinfo=ist) for h, m in [(14, 45), (14, 50), (19, 55)]]
+    naps = []
+    out, status = daily.watch(clock=ticking(times), sleep=naps.append)
+    assert out is None and "not published yet" in status and len(naps) == 2
+    assert len(site) == 3  # one list-page request per round, nothing else
+
+
+def test_watch_retries_network_errors(site, monkeypatch, tmp_path):
+    ist = daily.IST
+    real, fails = fr.get, ["down"]
+
+    def flaky(url):
+        if fails:
+            raise OSError(fails.pop())
+        return real(url)
+
+    monkeypatch.setattr(fr, "get", flaky)
+    times = [datetime(2026, 9, 4, 15, 0, tzinfo=ist), datetime(2026, 9, 4, 15, 5, tzinfo=ist)]
+    out, status = daily.watch(clock=ticking(times), sleep=lambda s: None)
+    assert out.name == "2026-09-04-SK-68.json"
+
+
+def test_watch_run_alerts_at_cutoff(site, monkeypatch, tmp_path):
+    monkeypatch.setattr(daily, "watch", lambda: (None, "Today's result (2026-09-05) not published yet"))
+    rc, out = run_at(monkeypatch, tmp_path, datetime(2026, 9, 5, 19, 55), "--watch")
+    assert rc == 0 and out["alert"] == "true" and out["saved"] == "false"

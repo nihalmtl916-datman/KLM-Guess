@@ -2,6 +2,9 @@
 
     python scripts/build_site.py
 
+The CSS is compiled with Tailwind (static/css/tailwind.css -> static/css/site.css),
+which needs Node; `npm ci` is run first if node_modules/ is missing.
+
 English only for now. Text lives in i18n/<lang>.toml and settings in site.toml,
 so Malayalam (Phase 3, under /ml/) and predictions (Phase 2) slot in later.
 """
@@ -9,6 +12,7 @@ so Malayalam (Phase 3, under /ml/) and predictions (Phase 2) slot in later.
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tomllib
 from collections import defaultdict
@@ -164,6 +168,18 @@ def search_data(draw: dict) -> dict:
     }
 
 
+def build_css(out: Path) -> None:
+    """Compile static/css/tailwind.css into <out>/static/css/site.css (minified)."""
+    cli = ROOT / "node_modules" / ".bin" / "tailwindcss"
+    if not cli.exists():
+        subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=ROOT, check=True)
+    src = out / "static" / "css" / "tailwind.css"
+    subprocess.run([str(cli), "-i", str(ROOT / "static" / "css" / "tailwind.css"),
+                    "-o", str(out / "static" / "css" / "site.css"), "--minify"],
+                   cwd=ROOT, check=True, capture_output=True)
+    src.unlink()  # the source isn't served
+
+
 def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None) -> int:
     settings = tomllib.loads((ROOT / "site.toml").read_text())
     if show_ads is not None:  # used by the tests
@@ -178,6 +194,7 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None) -> int:
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(ROOT / "static", out / "static")
+    build_css(out)
 
     site = Site(settings, text, out)
     latest = draws[0]
