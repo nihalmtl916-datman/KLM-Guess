@@ -8,7 +8,7 @@
 <h1>{{ draw.lottery }} {{ draw.code }} Result</h1>
 <p class="meta">{{ t.draw_held_on }} <time datetime="{{ draw.date }}">{{ draw.date | long_date }}</time>, 3:00 PM.
   <a href="/lottery/{{ draw.slug }}/">{{ t.all_draws_of }} {{ draw.lottery }}</a>{% if draw.has_prediction %}
-  · <a href="/predictions/{{ draw.date }}/">{{ t.pred_link }}</a>{% endif %}</p>
+  · <a href="/guessing/{{ draw.date }}/">{{ t.guess_link }}</a>{% endif %}</p>
 {{ m.ticket_check(draw, draw_json, t) }}
 {{ m.ad("top") }}
 <div class="prizes">

@@ -23,6 +23,43 @@
     // otherwise keep the built label, e.g. "16 December"
   });
 
+  // --- Guessing countdown: "Next guess in 3h 20m" (India time) -------------------
+  // Guesses for tomorrow's draw are saved at the release time (17:30 IST). After
+  // that, until the new build shows them, it says "Numbers coming shortly" (with a
+  // cap at 20:30 IST, when the backup runs are over).
+  var COMING_UNTIL = 20 * 60 + 30;
+  function istNow() {
+    var parts = {};
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit",
+      minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date())
+      .forEach(function (x) { parts[x.type] = +x.value; });
+    return parts.hour * 60 + parts.minute + parts.second / 60;  // minutes since IST midnight
+  }
+  function duration(mins) {
+    mins = Math.ceil(mins);
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return h ? h + "h " + m + "m" : m + "m";
+  }
+  function tickCountdown(box) {
+    var rel = box.dataset.release.split(":"), release = +rel[0] * 60 + +rel[1];
+    var now = istNow(), date = istToday(), tomorrow = addDays(date, 1);
+    var label = box.querySelector(".cd-label"), time = box.querySelector(".cd-time");
+    var left;
+    if (box.dataset.latest >= tomorrow) left = 24 * 60 - now + release;  // tomorrow's are out
+    else if (now < release) left = release - now;
+    else if (now < COMING_UNTIL) {
+      box.classList.add("coming");
+      label.textContent = T.guess_coming; time.textContent = "";
+      return;
+    } else left = 24 * 60 - now + release;
+    box.classList.remove("coming");
+    label.textContent = T.guess_next_in; time.textContent = duration(left);
+  }
+  document.querySelectorAll(".countdown[data-release]").forEach(function (box) {
+    tickCountdown(box);
+    setInterval(function () { tickCountdown(box); }, 20000);
+  });
+
   // --- Ticket check ------------------------------------------------------------
   var money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
   function fill(msg, v) {

@@ -39,7 +39,7 @@ def test_every_page_has_the_basics(site):
         assert re.search(r"<title>[^<]{10,}</title>", html), p
         assert re.search(r'<meta name="description" content="[^"]{30,}">', html), p
         assert '<link rel="canonical" href="https://klm-guess.nihalmtl916.workers.dev/' in html, p
-        assert "not affiliated with the Government of Kerala" in html, p
+        assert "not affiliated with the government of kerala" in html.lower(), p
         assert "ad-slot" not in html, p  # ads off by default
         assert 'name="robots"' not in html, p
 
@@ -74,7 +74,7 @@ def test_search_data(site):
 def test_menu(site):
     html = (site / "index.html").read_text()
     nav = re.search(r'<nav aria-label="Main">(.*?)</nav>', html, re.S)[1]
-    assert re.findall(r">([^<]+)</a>", nav) == ["Latest result", "Archive", "Search", "Predictions"]
+    assert re.findall(r">([^<]+)</a>", nav) == ["Latest result", "Archive", "Search", "Guessing"]
 
 
 def test_css_is_pure_black_and_white(site):
