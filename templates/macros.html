@@ -4,19 +4,47 @@
 {% endif %}
 {% endmacro %}
 
-{% macro header_image(images) %}
-<figure class="page-image">
-  <img src="/{{ images.header }}-600.webp"
-       srcset="/{{ images.header }}-600.webp 600w, /{{ images.header }}-1200.webp 1200w"
-       sizes="(max-width: 720px) 100vw, 720px"
-       width="1200" height="400" loading="lazy" decoding="async"
-       alt="{{ images.header_alt }}">
+{# Lottery image above the title. Not lazy: it is on the first screen. #}
+{% macro lottery_image(image, name) %}
+{% if image %}
+<figure class="lottery-image">
+  <img src="{{ image.src }}-600.webp"
+       srcset="{{ image.src }}-600.webp 600w, {{ image.src }}-1200.webp 1200w"
+       sizes="(max-width: 720px) 100vw, 688px"
+       width="1200" height="600" fetchpriority="high" decoding="async"
+       alt="{{ image.alt }}">
 </figure>
+{% else %}
+<div class="lottery-image placeholder" role="img" aria-label="{{ name }} lottery">{{ name }}</div>
+{% endif %}
+{% endmacro %}
+
+{# Last 3 draws. The label is replaced in the browser with Today / Yesterday (India time). #}
+{% macro strip(draws, current) %}
+<nav class="strip" aria-label="Latest draws">
+  {% for d in draws %}
+  <a href="/result/{{ d.date }}/" data-date="{{ d.date }}"{% if d.date == current %} aria-current="page"{% endif %}>{{ d.date | day_month }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# Ticket check for one draw; the draw's numbers are embedded in the page. #}
+{% macro ticket_check(draw, data, t) %}
+<form class="ticket-check" data-draw="draw-{{ draw.date }}" autocomplete="off">
+  <label for="ticket-{{ draw.date }}">{{ t.check_label }}</label>
+  <div class="row">
+    <input id="ticket-{{ draw.date }}" name="ticket" inputmode="text" maxlength="12"
+           placeholder="KU 662632 / 2632" autocapitalize="characters" required>
+    <button type="submit">{{ t.search_button }}</button>
+  </div>
+  <div class="check-result" aria-live="polite"></div>
+</form>
+<script type="application/json" id="draw-{{ draw.date }}">{{ data | tojson }}</script>
 {% endmacro %}
 
 {% macro tier_block(tier, tier_label, t) %}
-<section class="tier">
-  <h3>{{ tier_label(tier.tier) }} {{ t.prize }}{% if tier.amount %} <span class="amount">{{ tier.amount | rupees }}</span>{% endif %}</h3>
+<section class="tier{% if tier.tier == '1st' %} tier-first{% endif %}">
+  <h3><span>{{ tier_label(tier.tier) }} {{ t.prize }}</span>{% if tier.amount %} <span class="amount">{{ tier.amount | rupees }}</span>{% endif %}</h3>
   {% if tier.tickets %}
   <ul class="tickets">
     {% for ticket in tier.tickets %}
@@ -35,4 +63,8 @@
 
 {% macro draw_row(d, t) %}
 <li><a href="/result/{{ d.date }}/"><span class="d">{{ d.date | short_date }}</span> <span class="n">{{ d.lottery }} {{ d.code }}</span></a> <span class="fp">{{ t.first_prize }}: {{ d.first_prize }}</span></li>
+{% endmacro %}
+
+{% macro site_text(text) %}
+<script type="application/json" id="site-text">{{ text | tojson }}</script>
 {% endmacro %}
