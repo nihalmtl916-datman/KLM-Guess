@@ -23,6 +23,6 @@ lottery_dir = "static/img/lottery"
 share = "static/img/share.jpg" # default 1200x630 preview for pages without a lottery image
 
 [predictions]
-# Phase 2 (not built yet).
-enabled = false
+# Random numbers, made ~9 PM IST the evening before each draw (scripts/predict.py).
+enabled = true
 per_draw = 30

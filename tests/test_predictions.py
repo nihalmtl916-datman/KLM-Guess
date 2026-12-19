@@ -1,0 +1,225 @@
+"""Predictions: generation rules, scoring and pages (no network)."""
+
+import json
+import re
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import build_site  # noqa: E402
+import daily  # noqa: E402
+import predict  # noqa: E402
+
+IST = predict.IST
+NOW = datetime(2026, 12, 19, 21, 0, tzinfo=IST)
+
+
+# --- Generation -------------------------------------------------------------------
+
+def test_numbers_count_range_and_uniqueness():
+    for _ in range(200):
+        nums = predict.make_numbers(30)
+        assert len(nums) == 30 and len(set(nums)) == 30
+        assert all(re.fullmatch(r"\d{4}", n) for n in nums)
+
+
+def test_numbers_cover_the_whole_range():
+    seen = {n for _ in range(400) for n in predict.make_numbers(30)}
+    assert "0000" <= min(seen) < "0300" and max(seen) > "9700"  # leading zeros kept
+
+
+def test_per_draw_setting_is_30():
+    assert predict.per_draw() == 30
+
+
+def test_file_contents(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_RUN_ID", "123")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    path, _ = predict.generate(date(2026, 12, 20), "SAMRUDHI", 30, NOW, tmp_path)
+    assert path.name == "2026-12-20-samrudhi.json"
+    p = json.loads(path.read_text())
+    assert p["draw_date"] == "2026-12-20" and p["lottery"] == "SAMRUDHI" and p["count"] == 30
+    assert len(p["numbers"]) == 30
+    assert p["generated_at_utc"] == "2026-12-19T15:30:00+00:00"
+    assert p["generated_at_ist"] == "2026-12-19T21:00:00+05:30"
+    assert p["run_url"] == "https://github.com/o/r/actions/runs/123"
+
+
+def test_never_overwrites(tmp_path):
+    first, _ = predict.generate(date(2026, 12, 20), "SAMRUDHI", 30, NOW, tmp_path)
+    before = first.read_text()
+    again, msg = predict.generate(date(2026, 12, 20), "SAMRUDHI", 30, NOW, tmp_path)
+    assert again is None and "Already made" in msg and first.read_text() == before
+    other, _ = predict.generate(date(2026, 12, 20), "KARUNYA", 30, NOW, tmp_path)  # same day
+    assert other is None and len(list(tmp_path.glob("*.json"))) == 1
+
+
+def r(day, lottery, nxt, code="X-1"):
+    return {"draw_date": day, "lottery": lottery, "next_draw_date": nxt, "draw_code": code}
+
+
+SUNDAYS = [r(f"2026-11-{d}", "SAMRUDHI", f"2026-11-{d + 7}") for d in (15, 22)] + [
+    r("2026-11-29", "SAMRUDHI", "2026-12-06"), r("2026-12-06", "SAMRUDHI", "2026-12-13"),
+    r("2026-12-13", "SAMRUDHI", "2026-12-20")]
+
+
+def test_tomorrow_needs_pattern_and_next_date():
+    assert predict.tomorrows_lottery(date(2026, 12, 20), SUNDAYS) == "SAMRUDHI"
+
+
+def test_cant_tell_when_next_date_disagrees():
+    moved = SUNDAYS[:-1] + [r("2026-12-13", "SAMRUDHI", "2026-12-27")]
+    with pytest.raises(predict.CantTell, match="2026-12-27"):
+        predict.tomorrows_lottery(date(2026, 12, 20), moved)
+
+
+def test_cant_tell_without_pattern():
+    mixed = SUNDAYS[:-1] + [r("2026-12-13", "KARUNYA", "2026-12-20")]
+    with pytest.raises(predict.CantTell, match="pattern"):
+        predict.tomorrows_lottery(date(2026, 12, 20), mixed)
+
+
+def test_cant_tell_skips_and_alerts(tmp_path, monkeypatch):
+    monkeypatch.setattr(predict, "PREDICTIONS_DIR", tmp_path / "p")
+    monkeypatch.setattr(predict, "load_results", lambda: [])
+    out = tmp_path / "gh"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    assert predict.main([]) == 0
+    o = dict(line.split("=", 1) for line in out.read_text().splitlines())
+    assert o["alert"] == "true" and o["saved"] == "false" and "skipped" in o["message"]
+    assert not (tmp_path / "p").exists()
+
+
+def test_manual_run_with_lottery(tmp_path, monkeypatch):
+    monkeypatch.setattr(predict, "PREDICTIONS_DIR", tmp_path)
+    monkeypatch.setattr(predict, "load_results", lambda: [])  # pattern not needed
+    assert predict.main(["--lottery", "christmas new year bumper", "--date", "2099-01-01"]) == 0
+    p = json.loads((tmp_path / "2099-01-01-christmas-new-year-bumper.json").read_text())
+    assert p["lottery"] == "CHRISTMAS NEW YEAR BUMPER" and len(p["numbers"]) == 30
+
+
+def test_real_data_knows_the_coming_week():
+    results = predict.load_results()
+    assert predict.tomorrows_lottery(date(2026, 12, 25), results) == "SUVARNA KERALAM"
+
+
+# --- Scoring ----------------------------------------------------------------------
+
+TIERS = [
+    {"tier": "1st", "tickets": ["DN 814011"], "endings": []},
+    {"tier": "Cons", "tickets": ["DO 814011", "DP 814011"], "endings": []},
+    {"tier": "2nd", "tickets": ["DY 894978"], "endings": []},
+    {"tier": "4th", "tickets": [], "endings": ["1234", "4978"]},
+    {"tier": "9th", "tickets": [], "endings": ["0042", "1234"]},
+]
+
+
+def test_score_all_tiers_and_once_per_number():
+    s = build_site.score(["4011", "4978", "1234", "0042", "9999"], TIERS)
+    assert s["count"] == 4
+    assert s["matched"]["4011"] == ["1st", "Cons"]   # one number, two tiers, counted once
+    assert s["matched"]["4978"] == ["2nd", "4th"]
+    assert s["matched"]["1234"] == ["4th", "9th"]
+    assert s["matched"]["0042"] == ["9th"] and "9999" not in s["matched"]
+
+
+# --- Pages ------------------------------------------------------------------------
+
+def write_pred(d, day, lottery, numbers):
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{day}-{predict.slugify(lottery)}.json").write_text(json.dumps({
+        "draw_date": day, "lottery": lottery, "count": len(numbers), "numbers": numbers,
+        "generated_at_utc": "2026-12-01T15:30:00+00:00",
+        "generated_at_ist": "2026-12-01T21:00:00+05:30",
+        "run_url": "https://github.com/o/r/actions/runs/1"}))
+
+
+@pytest.fixture(scope="module")
+def pred_site(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("pred")
+    pdir, ndir = tmp / "predictions", tmp / "no_draw"
+    nums = ["4011"] + [f"{i:04d}" for i in range(9000, 9029)]
+    write_pred(pdir, "2026-12-16", "DHANALEKSHMI", nums)           # scored
+    write_pred(pdir, "2026-12-15", "KARUNYA", nums)                # other draw held (Sthree)
+    write_pred(pdir, "2026-12-11", "SUVARNA KERALAM", nums)        # scored
+    write_pred(pdir, "2026-12-20", "SAMRUDHI", nums)               # upcoming
+    write_pred(pdir, "2026-10-02", "SUVARNA KERALAM", nums)        # older than 30 days
+    ndir.mkdir()
+    mp = pytest.MonkeyPatch()
+    mp.setattr(build_site, "PREDICTIONS_DIR", pdir)
+    mp.setattr(build_site, "NO_DRAW_DIR", ndir)
+    out = tmp / "site"
+    build_site.build(out=out, show_ads=False, noindex=False, today="2026-12-19")
+    mp.undo()
+    return out
+
+
+def test_predictions_page(pred_site):
+    html = (pred_site / "predictions" / "index.html").read_text()
+    assert "random numbers, not real predictions" in html
+    assert "not affiliated with the Government of Kerala" in html
+    assert "How we count a match" in html
+    upcoming = html.split("Past predictions")[0]
+    assert "Samrudhi" in upcoming and "Result not out yet" in upcoming
+    assert "1 of 30 matched" in html                     # 16 Dec: 4011 is DL-82's 1st prize ending
+    assert "Not scored: a different draw" in html
+    assert "/predictions/2026-10-02/" not in html         # past 30 days only
+
+
+def test_prediction_page_highlights_matches(pred_site):
+    html = (pred_site / "predictions" / "2026-12-16" / "index.html").read_text()
+    hit = re.search(r'<li class="hit"><span>4011</span><small>([^<]+)</small>', html)
+    assert hit and hit[1].startswith("1st, Consolation")
+    nums = re.findall(r"<span>(\d{4})</span>", html)
+    assert nums == sorted(nums) and len(nums) == 30        # shown smallest first
+    assert "Made on 1 December 2026, 9:00 PM IST" in html
+    assert 'href="https://github.com/o/r/actions/runs/1"' in html
+    assert not (pred_site / "predictions" / "2026-10-02").exists()
+
+
+def test_result_page_links_to_predictions(pred_site):
+    assert 'href="/predictions/2026-12-16/"' in (pred_site / "result" / "2026-12-16" / "index.html").read_text()
+    assert "/predictions/" not in (pred_site / "result" / "2026-12-17" / "index.html").read_text().split("<main>")[1].split("</main>")[0]
+
+
+def test_predictions_in_sitemap(pred_site):
+    sm = (pred_site / "sitemap.xml").read_text()
+    assert "/predictions/</loc>" in sm and "/predictions/2026-12-16/</loc>" in sm
+
+
+def test_not_available_and_no_draw(tmp_path, monkeypatch):
+    pdir, ndir = tmp_path / "p", tmp_path / "n"
+    nums = [f"{i:04d}" for i in range(30)]
+    write_pred(pdir, "2026-10-02", "SUVARNA KERALAM", nums)  # the real no-draw day
+    write_pred(pdir, "2026-09-01", "STHREE", nums)           # no result, no marker
+    ndir.mkdir()
+    (ndir / "2026-10-02.json").write_text("{}")
+    monkeypatch.setattr(build_site, "PREDICTIONS_DIR", pdir)
+    monkeypatch.setattr(build_site, "NO_DRAW_DIR", ndir)
+    preds = {p["draw_date"]: p for p in build_site.load_predictions(build_site.load_draws(), "2026-09-25")}
+    assert preds["2026-10-02"]["state"] == "no_draw" and preds["2026-10-02"]["score"] is None
+    assert preds["2026-09-01"]["state"] == "not_available"
+
+
+# --- No-draw marker (morning catch-up) --------------------------------------------
+
+def test_no_draw_marker_only_when_list_shows_a_later_draw(tmp_path, monkeypatch):
+    monkeypatch.setattr(daily, "PREDICTIONS_DIR", tmp_path / "p")
+    monkeypatch.setattr(daily, "NO_DRAW_DIR", tmp_path / "n")
+    monkeypatch.setattr(daily.fr, "OUT_DIR", tmp_path / "results")
+    for day in ("2026-10-02", "2026-10-09"):
+        write_pred(tmp_path / "p", day, "SUVARNA KERALAM", ["0001"])
+    rows = [{"draw_date": d} for d in ("2026-10-01", "2026-10-03", "2026-10-09")]
+    now = datetime(2026, 10, 10, 9, 0, tzinfo=IST)
+    assert daily.mark_no_draws(rows, "2026-10-10", now) == ["2026-10-02"]
+    assert json.loads((tmp_path / "n" / "2026-10-02.json").read_text())["date"] == "2026-10-02"
+    # 9 Oct is on the list (and the last one): no marker
+    assert not (tmp_path / "n" / "2026-10-09.json").exists()
+    rows_no_later = [{"draw_date": "2026-10-01"}]
+    (tmp_path / "n" / "2026-10-02.json").unlink()
+    assert daily.mark_no_draws(rows_no_later, "2026-10-10", now) == []

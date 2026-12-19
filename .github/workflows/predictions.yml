@@ -1,0 +1,85 @@
+name: Predictions
+
+# 15:30 UTC = 9:00 PM IST: make tomorrow's random numbers and commit them.
+# The commit (and this run's log) shows they were made before the draw.
+# Manual run: type the lottery name (and the date if not tomorrow) for a day the
+# scheduled run skipped because it couldn't tell which lottery is drawn.
+on:
+  schedule:
+    - cron: "30 15 * * *"
+  workflow_dispatch:
+    inputs:
+      lottery:
+        description: Lottery name, e.g. SAMRUDHI (leave empty to work it out)
+        type: string
+        default: ""
+      date:
+        description: Draw date YYYY-MM-DD (leave empty for tomorrow, India time)
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-result   # same group as the result job: never push at the same time
+  cancel-in-progress: false
+
+jobs:
+  predict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Make predictions
+        id: gen
+        env:
+          LOTTERY: ${{ inputs.lottery }}
+          DRAW_DATE: ${{ inputs.date }}
+        run: |
+          args=()
+          [ -n "$LOTTERY" ] && args+=(--lottery "$LOTTERY")
+          [ -n "$DRAW_DATE" ] && args+=(--date "$DRAW_DATE")
+          python scripts/predict.py "${args[@]}"
+
+      - name: Commit predictions
+        id: commit
+        if: steps.gen.outputs.saved == 'true'
+        env:
+          MESSAGE: ${{ steps.gen.outputs.message }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/predictions
+          git commit -m "Predictions: $MESSAGE"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1
+
+      # Fallback only: Cloudflare already rebuilds on every push to main. If it ever
+      # stops, save a Cloudflare Deploy Hook URL as the repo secret CLOUDFLARE_DEPLOY_HOOK.
+      - name: Ask Cloudflare to rebuild (only if a deploy hook is saved)
+        if: steps.commit.outcome == 'success'
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          HOOK="$(printf %s "$HOOK" | tr -d '[:space:]')"
+          if [ -n "$HOOK" ]; then curl -sS --fail -o /dev/null -X POST "$HOOK"; else echo "No deploy hook saved; skipping."; fi
+
+      - name: Telegram alert
+        if: failure() || steps.gen.outputs.alert == 'true'
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEXT: "KLM-Guess predictions: ${{ steps.gen.outputs.message || 'the predictions job failed. See the Actions log.' }}"
+        run: |
+          TOKEN="$(printf %s "$TOKEN" | tr -d '[:space:]')"
+          CHAT_ID="$(printf %s "$CHAT_ID" | tr -d '[:space:]')"
+          curl -sS --fail -o /dev/null "https://api.telegram.org/bot${TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=${TEXT}"

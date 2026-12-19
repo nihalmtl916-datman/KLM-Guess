@@ -74,8 +74,15 @@ def test_search_data(site):
 def test_menu(site):
     html = (site / "index.html").read_text()
     nav = re.search(r'<nav aria-label="Main">(.*?)</nav>', html, re.S)[1]
-    assert re.findall(r">([^<]+)</a>", nav) == ["Latest result", "Archive", "Search"]
-    assert "/predictions/" not in html  # hidden until that page exists
+    assert re.findall(r">([^<]+)</a>", nav) == ["Latest result", "Archive", "Search", "Predictions"]
+
+
+def test_css_is_pure_black_and_white(site):
+    css = (site / "static" / "css" / "site.css").read_text()
+    css = css.replace("rgb(from red r g b)", "")  # Tailwind's feature test, not a colour
+    colours = set(re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|oklch\([^)]*\)|hsla?\([^)]*\)", css))
+    assert colours <= {"#000", "#fff", "#0000"}, colours  # #0000 = transparent
+    assert "gradient" not in css and "box-shadow:0 " not in css
 
 
 def test_strip_and_inline_check_on_draw_pages(site):

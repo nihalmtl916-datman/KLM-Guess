@@ -53,7 +53,10 @@ HEADER_RE = re.compile(
     re.I,
 )
 FOOTER_RE = re.compile(r"Page\s+\d+\s*$|Modernization", re.I)
-NEXT_DRAW_RE = re.compile(r"Next\s+.*?Draw\s+will\s+be\s+held\s+on\s*(\d{2}/\d{2}/\d{4})", re.I)
+# "Next KARUNYA PLUS Draw will be held on 24/12/2026 at ..." -- but in some PDFs
+# (Suvarna Keralam) the date drops to the next line after the office address.
+NEXT_DRAW_RE = re.compile(
+    r"Next\s+.*?Draw\s+will\s+be\s+held\s+on\b.{0,120}?(\d{2}/\d{2}/\d{4})", re.I | re.S)
 
 
 def get(url: str) -> requests.Response:
