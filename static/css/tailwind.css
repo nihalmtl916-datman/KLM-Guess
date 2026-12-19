@@ -1,0 +1,117 @@
+/* Tailwind source. The build compiles this to site/static/css/site.css
+   (scripts/build_site.py). Templates and site.js keep short semantic class
+   names; their look is defined here with Tailwind utilities.
+   Theme: warm white and black, rounded cards in two layers. */
+@import "tailwindcss";
+@source "../../templates";
+@source "../js";
+
+@theme {
+  --color-paper: #f7f3ec;   /* page: warm white */
+  --color-card: #fffdf9;    /* cards: a lighter layer on top */
+  --color-ink: #1c1917;     /* text and dark cards */
+  --color-gold: #f2c14e;    /* one small accent: 1st prize amount and matches */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+
+@layer base {
+  html { @apply bg-paper text-ink antialiased; -webkit-text-size-adjust: 100%; }
+  body { @apply min-h-screen text-[17px] leading-relaxed; }
+  a { @apply underline-offset-4; }
+  h1 { @apply mt-3 mb-1 text-[1.7rem] leading-tight font-extrabold tracking-tight sm:text-4xl; }
+  h2 { @apply mt-8 mb-3 text-xl font-bold tracking-tight; }
+  main, .disclaimer, footer, .ad-end { @apply mx-auto max-w-3xl px-4; }
+}
+
+@layer components {
+  /* Header: black bar, pill menu */
+  .top { @apply bg-ink text-white shadow-lg shadow-black/10; }
+  .top-in { @apply mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 px-4 py-2; }
+  .brand { @apply flex min-h-11 items-center gap-2 text-lg font-extrabold no-underline tracking-tight; }
+  .brand-mark { @apply grid size-7 place-items-center rounded-lg bg-gold text-sm text-ink; }
+  .top nav { @apply -mx-1 flex gap-1 overflow-x-auto pb-1 sm:pb-0; }
+  .top nav a { @apply flex min-h-11 items-center rounded-full px-4 text-[15px] font-semibold whitespace-nowrap text-white/80 no-underline hover:text-white; }
+  .top nav a[aria-current="page"] { @apply bg-white text-ink; }
+
+  /* Last 3 draws */
+  .strip { @apply mt-4 mb-4 grid grid-cols-3 gap-2.5; }
+  .strip a { @apply flex min-h-14 items-center justify-center rounded-2xl bg-card px-2 py-2 text-center text-[15px] leading-tight font-bold no-underline shadow-sm ring-1 ring-black/5 hover:ring-black/20; }
+  .strip a[aria-current="page"] { @apply bg-ink text-white shadow-md ring-ink; }
+
+  /* Lottery image (2:1) and its placeholder: a dark "ticket" */
+  .lottery-image { @apply m-0 mb-2 aspect-[2/1] overflow-hidden rounded-3xl shadow-md ring-1 ring-black/5; }
+  .lottery-image img { @apply block size-full object-cover; }
+  .lottery-image.placeholder { @apply relative flex items-center justify-center bg-ink p-6 text-center text-3xl font-extrabold tracking-tight text-white sm:text-4xl;
+    background-image: radial-gradient(circle at 20% 0%, rgb(255 255 255 / .10), transparent 55%), radial-gradient(circle at 100% 100%, rgb(242 193 78 / .18), transparent 50%); }
+  .lottery-image.placeholder::after { content: ""; @apply absolute inset-3 rounded-2xl border-2 border-dashed border-white/20; }
+
+  .eyebrow { @apply mt-4 mb-0 text-xs font-bold tracking-[.12em] text-ink/60 uppercase; }
+  .meta { @apply mt-1 mb-3 text-ink/70; }
+  .meta a { @apply font-semibold text-ink; }
+
+  /* Ticket check */
+  .ticket-check { @apply my-5 rounded-3xl bg-card p-4 shadow-xl shadow-black/5 ring-1 ring-black/5 sm:p-5; }
+  .ticket-check label { @apply mb-2 block font-bold; }
+  .ticket-check .row { @apply flex gap-2; }
+  .ticket-check input, .ticket-check select { @apply min-h-13 w-full rounded-2xl border-0 bg-paper px-4 text-lg font-semibold ring-1 ring-black/10 outline-none focus:ring-2 focus:ring-ink; }
+  .ticket-check input { @apply flex-1 tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-ink/40; }
+  .ticket-check select { @apply mb-4; }
+  .ticket-check button { @apply min-h-13 shrink-0 rounded-2xl bg-ink px-5 text-lg font-bold text-white shadow-md hover:bg-black active:scale-[.98]; }
+  .check-result:empty { @apply hidden; }
+  .check-result { @apply mt-4 flex flex-col gap-3; }
+  .check-result p { @apply m-0; }
+  .check-result .win { @apply rounded-2xl bg-ink px-4 py-3 text-lg leading-snug font-bold text-white; }
+  .check-result .win.maybe { @apply bg-gold/25 text-ink ring-1 ring-gold; }
+  .check-result .lose { @apply rounded-2xl bg-paper px-4 py-3 font-bold ring-1 ring-black/5; }
+  .check-result .warn { @apply rounded-2xl bg-paper px-4 py-3 font-semibold; }
+  .check-result .note { @apply text-[15px] text-ink/65; }
+  .check-group { @apply flex flex-col gap-2; }
+  .check-group h3 { @apply m-0 mb-1 text-xs font-bold tracking-[.1em] text-ink/60 uppercase; }
+  .check-close h3 { @apply text-ink/50; }
+  .match { @apply flex items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2 ring-1 ring-black/5; }
+  .match .num { @apply text-lg font-bold tracking-wide tabular-nums; }
+  .match mark { @apply rounded bg-gold px-0.5 text-ink; }
+  .match .prize { @apply text-right text-sm text-ink/70; }
+  .check-close .match { @apply opacity-75; }
+
+  /* Prize tiers: same order; the 1st prize is the big dark card */
+  .prizes { @apply space-y-3; }
+  .tier { @apply rounded-3xl bg-card p-4 shadow-sm ring-1 ring-black/5 sm:p-5; }
+  .tier h3 { @apply m-0 mb-3 flex flex-wrap items-center justify-between gap-2 text-lg font-bold; }
+  .tier .amount { @apply rounded-full bg-paper px-3 py-1 text-base font-bold ring-1 ring-black/5; }
+  .tickets { @apply m-0 flex list-none flex-wrap gap-2 p-0; }
+  .tickets li { @apply rounded-xl bg-paper px-3 py-1.5 ring-1 ring-black/5; }
+  .ticket { @apply text-xl font-extrabold tracking-wide tabular-nums; }
+  .place { @apply ml-1 text-sm text-ink/60; }
+  .tier-first { @apply bg-ink p-5 text-white shadow-xl shadow-black/15 ring-0 sm:p-6; }
+  .tier-first h3 { @apply text-xl; }
+  .tier-first .amount { @apply bg-gold text-lg text-ink ring-0; }
+  .tier-first .tickets li { @apply bg-white/10 px-4 py-3 ring-white/15; }
+  .tier-first .ticket { @apply text-4xl sm:text-5xl; }
+  .tier-first .place { @apply mt-1 ml-0 block text-base text-white/70; }
+  .ending-note { @apply mt-1 mb-2 text-[15px] text-ink/60; }
+  .endings { @apply m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(4.4em,1fr))] gap-1.5 p-0; }
+  .endings li { @apply rounded-lg bg-paper py-1.5 text-center text-lg font-bold tabular-nums ring-1 ring-black/5; }
+
+  /* Lists and links */
+  .draw-list { @apply m-0 list-none space-y-2 p-0; }
+  .draw-list li { @apply rounded-2xl bg-card px-4 py-3 shadow-sm ring-1 ring-black/5; }
+  .draw-list a { @apply font-bold text-ink no-underline hover:underline; }
+  .draw-list .d { @apply tabular-nums; }
+  .draw-list .fp { @apply block text-[15px] text-ink/65; }
+  .chips { @apply m-0 flex list-none flex-wrap gap-2 p-0; }
+  .chips li { @apply flex items-center gap-1 rounded-full bg-card pr-3 shadow-sm ring-1 ring-black/5; }
+  .chips a { @apply inline-flex min-h-11 items-center pl-4 font-bold text-ink no-underline; }
+  .chips small { @apply text-ink/55; }
+  .pager { @apply my-6 flex flex-col gap-2 sm:flex-row sm:justify-between; }
+  .pager a { @apply flex min-h-12 items-center rounded-2xl bg-card px-4 font-semibold text-ink no-underline shadow-sm ring-1 ring-black/5; }
+
+  /* Ad slots, disclaimer, footer */
+  .ad-slot { @apply my-4 block min-h-[250px] rounded-2xl border border-dashed border-black/15; }
+  .disclaimer { @apply mt-10 text-[15px] text-ink/75; }
+  .disclaimer-in { @apply rounded-2xl bg-black/[.04] p-4; }
+  .disclaimer a { @apply font-semibold text-ink; }
+  footer { @apply pt-4 pb-8 text-[15px] text-ink/60; }
+  footer nav { @apply flex flex-wrap gap-x-5; }
+  footer nav a { @apply inline-flex min-h-11 items-center text-ink/80; }
+}

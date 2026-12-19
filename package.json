@@ -1,0 +1,9 @@
+{
+  "name": "klm-guess",
+  "private": true,
+  "description": "Only used to compile the site's CSS with Tailwind (scripts/build_site.py runs it).",
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

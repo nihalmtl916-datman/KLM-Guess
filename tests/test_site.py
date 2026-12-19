@@ -121,11 +121,12 @@ def test_lottery_image_used_when_present(tmp_path, monkeypatch):
     assert "karunya-1200.webp" in lottery
 
 
-def test_css_is_black_and_white():
-    css = re.sub(r"/\*.*?\*/", "", (ROOT / "static" / "css" / "site.css").read_text(), flags=re.S)
-    colours = set(re.findall(r"#[0-9a-fA-F]{3,6}\b", css))
-    assert colours <= {"#000", "#fff"}, colours
-    assert "gradient" not in css and "animation" not in css and "transition" not in css
+def test_css_compiled_by_tailwind(site):
+    css = (site / "static" / "css" / "site.css").read_text()
+    assert css.startswith("/*! tailwindcss") and css.count("\n") <= 2  # Tailwind output, minified
+    for cls in [".tier-first", ".strip", ".ticket-check", ".check-close", ".match mark"]:
+        assert cls in css, cls
+    assert not (site / "static" / "css" / "tailwind.css").exists()  # source isn't served
 
 
 def test_noindex_switch(tmp_path):

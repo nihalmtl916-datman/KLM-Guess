@@ -30,52 +30,136 @@
   }
   function prizeName(tier) { return tier === "Cons" ? T.cons : tier; }
 
-  function check(draw, raw, out) {
+  var MAX_LIST = 40;  // keep the live list short on phones
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  // A prize number with the typed digits marked, e.g. DN 81<mark>4011</mark>
+  function marked(number, digits, at) {
+    var span = el("span", "num");
+    var i = at != null ? at : number.lastIndexOf(digits);
+    span.appendChild(document.createTextNode(number.slice(0, i)));
+    span.appendChild(el("mark", null, number.slice(i, i + digits.length)));
+    span.appendChild(document.createTextNode(number.slice(i + digits.length)));
+    return span;
+  }
+  // Every prize number in the draw: full tickets ("DN 814011") and endings ("4011").
+  function prizeNumbers(draw) {
+    var list = [];
+    draw.tiers.forEach(function (t) {
+      var v = { prize: prizeName(t.tier), amount: t.amount ? money.format(t.amount) : "" };
+      t.tickets.forEach(function (n) { list.push({ number: n, digits: n.slice(3), full: true, tier: v }); });
+      t.endings.forEach(function (n) { list.push({ number: n, digits: n, full: false, tier: v }); });
+    });
+    return list;
+  }
+  function section(out, title, cls) {
+    var box = el("section", "check-group " + (cls || ""));
+    if (title) box.appendChild(el("h3", null, title));
+    out.appendChild(box);
+    return box;
+  }
+  function row(box, p, digits, at) {
+    var li = el("div", "match");
+    li.appendChild(marked(p.number, digits, at));
+    li.appendChild(el("span", "prize", p.tier.prize + " · " + p.tier.amount));
+    box.appendChild(li);
+  }
+
+  // mode "live": called while typing (silent until 3 digits); "submit": the button.
+  function check(draw, raw, out, mode) {
     out.textContent = "";
-    function say(text, cls) {
-      var p = document.createElement("p");
-      p.textContent = text;
-      if (cls) p.className = cls;
-      out.appendChild(p);
-    }
+    function say(box, text, cls) { box.appendChild(el("p", cls, text)); }
     var input = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
     var full = /^([A-Z]{2})(\d{6})$/.exec(input);
-    var four = /^\d{4}$/.test(input) ? input : null;
-    if (!full && !four) { say(T.check_bad_input, "warn"); return; }
+    var digitsOnly = /^\d{3,6}$/.test(input) ? input : null;
+    if (!full && !digitsOnly) {
+      if (mode === "submit") say(out, T.check_bad_input, "warn");
+      return;
+    }
+    var all = prizeNumbers(draw);
+    var top = section(out, null, "check-top");
 
-    var ticket = full ? full[1] + " " + full[2] : null;
-    var digits = full ? full[2].slice(-4) : four;
-    var wins = 0;
-    draw.tiers.forEach(function (t) {
-      var v = { ticket: ticket, digits: digits, prize: prizeName(t.tier),
-                amount: t.amount ? money.format(t.amount) : "" };
-      if (full && t.tickets.indexOf(ticket) !== -1) { say(fill(T.check_won, v), "win"); wins++; }
-      if (t.endings.indexOf(digits) !== -1) {
-        say(fill(full ? T.check_won : T.check_ending_won, v), "win"); wins++;
+    if (full) {  // exact ticket: every prize
+      var ticket = full[1] + " " + full[2], last4 = full[2].slice(-4), wins = 0;
+      all.forEach(function (p) {
+        var v = { ticket: ticket, digits: last4, prize: p.tier.prize, amount: p.tier.amount };
+        if (p.full && p.number === ticket) { say(top, fill(T.check_won, v), "win"); wins++; }
+        if (!p.full && p.number === last4) { say(top, fill(T.check_won, v), "win"); wins++; }
+      });
+      if (!wins) say(top, fill(T.check_not_won, { ticket: ticket }), "lose");
+      say(out, T.check_verify, "note");
+      return;
+    }
+
+    var d = digitsOnly, shown = {};
+    if (d.length >= 4) {  // ending prizes, and full-number prizes ending the same way
+      var end4 = d.slice(-4), hits = 0, groups = [], byKey = {};
+      all.forEach(function (p) {
+        if (!p.full && p.number === end4) {
+          say(top, fill(T.check_ending_won, { digits: end4, prize: p.tier.prize, amount: p.tier.amount }), "win");
+          hits++; shown[p.number] = 1;
+        }
+        if (p.full && p.digits.slice(-d.length) === d) {  // group e.g. 11 consolation series
+          var key = p.tier.prize + p.digits;
+          if (!byKey[key]) groups.push(byKey[key] = { tier: p.tier, digits: p.digits, series: [] });
+          byKey[key].series.push(p.number.slice(0, 2));
+          hits++; shown[p.number] = 1;
+        }
+      });
+      groups.forEach(function (g) {
+        var v = { prize: g.tier.prize, amount: g.tier.amount, digits: g.digits,
+                  ticket: g.series[0] + " " + g.digits, series: g.series.join(", ") };
+        say(top, fill(g.series.length > 1 ? T.check_full_match_many : T.check_full_match, v), "win maybe");
+      });
+      if (!hits) say(top, fill(T.check_ending_not_won, { digits: d }), "lose");
+    } else {
+      say(top, fill(T.check_type_more, { digits: d }), "note");
+    }
+
+    var contains = all.filter(function (p) { return !shown[p.number] && p.digits.indexOf(d) !== -1; });
+    if (contains.length) {
+      var box = section(out, fill(T.check_contains, { digits: d, count: contains.length }), "check-contains");
+      contains.slice(0, MAX_LIST).forEach(function (p) { row(box, p, d, p.number.length - p.digits.length + p.digits.indexOf(d)); });
+      if (contains.length > MAX_LIST) say(box, fill(T.check_more, { count: contains.length - MAX_LIST }), "note");
+    }
+
+    if (d.length === 4) {  // close: same last 3 digits, not an exact match
+      var last3 = d.slice(-3);
+      var close = all.filter(function (p) {
+        return !shown[p.number] && p.digits.slice(-3) === last3 && p.digits.slice(-4) !== d;
+      });
+      if (close.length) {
+        var cbox = section(out, fill(T.check_close, { last3: last3 }), "check-close");
+        close.slice(0, MAX_LIST).forEach(function (p) { row(cbox, p, last3); });
       }
-    });
-    if (!wins) say(fill(full ? T.check_not_won : T.check_ending_not_won,
-                        { ticket: ticket, digits: digits }), "lose");
-    if (four) say(T.check_need_full, "note");
-    say(T.check_verify, "note");
+    }
+    if (d.length >= 4) say(out, T.check_need_full, "note");
+    say(out, T.check_verify, "note");
   }
 
   var cache = {};
   document.querySelectorAll("form.ticket-check").forEach(function (form) {
     var out = form.querySelector(".check-result");
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var raw = form.ticket.value;
+    function withDraw(fn) {
       if (form.dataset.draw) {  // this page's draw, embedded in the page
-        check(JSON.parse(document.getElementById(form.dataset.draw).textContent), raw, out);
+        fn(JSON.parse(document.getElementById(form.dataset.draw).textContent));
         return;
       }
       var date = form[form.dataset.select].value;  // /search/: chosen date
-      if (cache[date]) { check(cache[date], raw, out); return; }
+      if (cache[date]) { fn(cache[date]); return; }
       fetch("/data/draws/" + date + ".json")
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (d) { cache[date] = d; check(d, raw, out); })
+        .then(function (d) { cache[date] = d; fn(d); })
         .catch(function () { out.textContent = T.check_load_error; });
-    });
+    }
+    function run(mode) { withDraw(function (draw) { check(draw, form.ticket.value, out, mode); }); }
+    form.addEventListener("submit", function (e) { e.preventDefault(); run("submit"); });
+    form.ticket.addEventListener("input", function () { run("live"); });  // live from the 3rd digit
+    if (form.dataset.select) form[form.dataset.select].addEventListener("change", function () { run("live"); });
   });
 })();

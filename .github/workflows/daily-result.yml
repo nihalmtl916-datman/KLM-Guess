@@ -1,13 +1,16 @@
 name: Daily result
 
 # Times are UTC. IST = UTC + 5:30.
-# 10:45 UTC = 4:15 PM IST, then every 15 minutes until 14:30 UTC = 8:00 PM IST.
+# 09:15 UTC = 2:45 PM IST: one "watch" run that checks every 5 minutes until the
+#   result is saved or 7:55 PM IST. (GitHub often starts scheduled runs late.)
+# 11:30 and 13:00 UTC = 5:00 PM and 6:30 PM IST: backup runs in case the watch run died.
+#   If the watch run is still going they wait, then stop at once ("Already saved").
 # 03:30 UTC = 9:00 AM IST: next-morning catch-up for any missed draw.
 on:
   schedule:
-    - cron: "45 10 * * *"
-    - cron: "0,15,30,45 11-13 * * *"
-    - cron: "0,15,30 14 * * *"
+    - cron: "15 9 * * *"
+    - cron: "30 11 * * *"
+    - cron: "0 13 * * *"
     - cron: "30 3 * * *"
   workflow_dispatch:
     inputs:
@@ -30,7 +33,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ github.event.schedule == '15 9 * * *' && 330 || 15 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -41,7 +44,7 @@ jobs:
 
       - name: Fetch result
         id: fetch
-        run: python scripts/daily.py ${{ (github.event.schedule == '30 3 * * *' || inputs.catchup) && '--catchup' || '' }}
+        run: python scripts/daily.py ${{ (github.event.schedule == '30 3 * * *' || inputs.catchup) && '--catchup' || github.event.schedule == '15 9 * * *' && '--watch' || '' }}
         continue-on-error: true
 
       - name: Commit result
