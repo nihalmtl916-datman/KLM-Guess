@@ -52,7 +52,7 @@ def test_canonical_matches_path(site):
 def test_bumper_tiers_render(site):
     page = (site / "result" / "2026-09-26" / "index.html").read_text()
     assert "Thiruvonam Bumper BR-111" in page
-    assert len(re.findall(r'class="tier( tier-first)?"', page)) == 10
+    assert len(re.findall(r'class="tier( tier-first| tier-cons)?"', page)) == 10
     assert "₹30,00,00,000" in page
 
 
@@ -77,12 +77,15 @@ def test_menu(site):
     assert re.findall(r">([^<]+)</a>", nav) == ["Latest result", "Archive", "Search", "Guessing"]
 
 
-def test_css_is_pure_black_and_white(site):
+def test_css_colours_are_black_white_and_card_grey(site):
     css = (site / "static" / "css" / "site.css").read_text()
     css = css.replace("rgb(from red r g b)", "")  # Tailwind's feature test, not a colour
     colours = set(re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|oklch\([^)]*\)|hsla?\([^)]*\)", css))
-    assert colours <= {"#000", "#fff", "#0000"}, colours  # #0000 = transparent
-    assert "gradient" not in css and "box-shadow:0 " not in css
+    for c in colours:
+        # black, white, the card grey, or black/white with transparency (shadows, header)
+        assert c in {"#000", "#fff", "#f5f5f7"} or re.fullmatch(r"#(000000|ffffff)[0-9a-f]{2}|#0000", c), c
+    assert "#f5f5f7" in colours
+    assert "gradient" not in css
 
 
 def test_strip_and_inline_check_on_draw_pages(site):
@@ -102,8 +105,9 @@ def test_strip_and_inline_check_on_draw_pages(site):
 
 def test_strip_labels_have_no_year(site):
     strip = re.search(r'<nav class="strip".*?</nav>', (site / "index.html").read_text(), re.S)[0]
-    for label in re.findall(r'aria-current="page">([^<]+)<|data-date="[\d-]+">([^<]+)<', strip):
-        text = "".join(label)
+    labels = re.findall(r'<span class="sd">([^<]+)<', strip)
+    assert len(labels) == 3
+    for text in labels:
         assert re.fullmatch(r"\d{1,2} [A-Z][a-z]+", text), text
 
 

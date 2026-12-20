@@ -1,9 +1,10 @@
 /* Tailwind source. The build compiles this to site/static/css/site.css
    (scripts/build_site.py). Templates and site.js keep short semantic class
    names; their look is defined here with Tailwind utilities.
-   Theme: pure black and white. Only #000 and #fff: no greys, no colours,
-   no shadows, no gradients. Emphasis comes from size, weight, borders and
-   inverting (white on black). */
+   Theme: Apple-style, high contrast. Colours: black, white and one light grey
+   (#f5f5f7) for cards. Shadows are black at low strength. The single red
+   accent is not in this file: it comes from site.toml as --accent and is used
+   only for the guessing countdown and matched numbers. No gradients. */
 @import "tailwindcss";
 @source "../../templates";
 @source "../js";
@@ -12,133 +13,166 @@
   --color-*: initial;       /* drop Tailwind's colour palette */
   --color-ink: #000;
   --color-paper: #fff;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --color-card: #f5f5f7;
+  /* System fonts only (they render on every phone), with Malayalam fallbacks */
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Noto Sans",
+    "Noto Sans Malayalam", "Manjari", "Kartika", sans-serif;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 6%);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 6%), 0 12px 32px rgb(0 0 0 / 10%);
 }
 
 @layer base {
   html { @apply bg-paper text-ink antialiased; -webkit-text-size-adjust: 100%; }
-  body { @apply min-h-screen text-[17px] leading-relaxed; }
+  /* Generous line height: room for Malayalam text later */
+  body { @apply min-h-screen text-[17px] leading-[1.6]; }
   a { @apply text-ink underline-offset-4; }
-  h1 { @apply mt-3 mb-1 text-[1.7rem] leading-tight font-extrabold tracking-tight sm:text-4xl; }
-  h2 { @apply mt-8 mb-3 text-xl font-bold tracking-tight; }
-  main, .disclaimer, footer, .ad-end { @apply mx-auto max-w-3xl px-4; }
+  h1 { @apply mt-2 mb-1 text-[2rem] leading-[1.12] font-bold tracking-[-0.02em] sm:text-5xl; }
+  h2 { @apply mt-10 mb-4 text-[1.5rem] leading-tight font-bold tracking-[-0.015em]; }
+  main, .disclaimer, footer, .ad-end { @apply mx-auto max-w-3xl px-5; }
+  main { @apply pt-4; }
 }
 
 @layer components {
-  /* Header: black bar, pill menu */
-  .top { @apply bg-ink text-paper; }
-  .top-in { @apply mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 px-4 py-2; }
-  .brand { @apply flex min-h-11 items-center gap-2 text-lg font-extrabold text-paper no-underline tracking-tight; }
-  .brand-mark { @apply grid size-7 place-items-center rounded-lg bg-paper text-sm text-ink; }
-  .top nav { @apply -mx-1 flex flex-wrap gap-x-0.5 gap-y-1 pb-2 sm:pb-0; }
-  .top nav a { @apply flex min-h-11 items-center rounded-full border border-transparent px-3 text-[15px] font-semibold whitespace-nowrap text-paper no-underline hover:border-paper; }
-  .top nav a[aria-current="page"] { @apply bg-paper text-ink; }
+  /* Header: slim, white, translucent, stays on top */
+  .top { @apply sticky top-0 z-10; background: rgb(255 255 255 / 85%);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 8%); }
+  .top-in { @apply mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 px-5; }
+  .brand { @apply flex min-h-12 items-center text-[17px] font-semibold tracking-[-0.01em] no-underline; }
+  .top nav { @apply -mx-2 flex w-[calc(100%+1rem)] justify-between pb-2 sm:w-auto sm:justify-end sm:gap-1 sm:pb-0; }
+  .top nav a { @apply flex min-h-10 items-center rounded-full px-2.5 text-[14px] sm:px-3 sm:text-[15px] font-medium whitespace-nowrap no-underline; }
+  .top nav a[aria-current="page"] { @apply bg-ink text-paper; }
 
-  /* Last 3 draws */
-  .strip { @apply mt-4 mb-4 grid grid-cols-3 gap-2.5; }
-  .strip a { @apply flex min-h-14 items-center justify-center rounded-2xl border border-ink bg-paper px-2 py-2 text-center text-[15px] leading-tight font-bold no-underline; }
-  .strip a[aria-current="page"] { @apply bg-ink text-paper; }
+  /* Shared card look */
+  .hero, .tier, .ticket-check, .guess-card, .countdown, .strip a, .guess-past a,
+  .draw-list, .guess-rule, .disclaimer-in, .pager a, .chips li {
+    @apply bg-card shadow-soft;
+  }
 
-  /* Lottery image (2:1) and its placeholder: a black "ticket" */
-  .lottery-image { @apply m-0 mb-2 aspect-[2/1] overflow-hidden rounded-3xl border border-ink; }
-  .lottery-image img { @apply block size-full object-cover; }
-  .lottery-image.placeholder { @apply relative flex items-center justify-center bg-ink p-6 text-center text-3xl font-extrabold tracking-tight text-paper sm:text-4xl; }
-  .lottery-image.placeholder::after { content: ""; @apply absolute inset-3 rounded-2xl border-2 border-dashed border-paper; }
-
-  .eyebrow { @apply mt-4 mb-0 text-xs font-bold tracking-[.12em] uppercase; }
-  .meta { @apply mt-1 mb-3; }
+  /* Summary card: image area on top, then the title, 1st prize and consolation */
+  .hero { @apply mt-1 mb-5 overflow-hidden rounded-[28px]; }
+  .hero-body { @apply px-5 pt-4 pb-5 sm:px-7 sm:pb-7; }
+  .eyebrow { @apply m-0 text-[13px] font-semibold tracking-[.08em] uppercase; }
+  .meta { @apply mt-1 mb-4 text-[15px]; }
   .meta a { @apply font-semibold; }
+  .hero-links { @apply m-0 mt-4 flex flex-wrap gap-2; }
+  .hero-links a { @apply inline-flex min-h-11 items-center rounded-full bg-paper px-4 text-[15px] font-semibold no-underline shadow-soft; }
+
+  /* Lottery image (2:1) and its placeholder until the images are uploaded */
+  .lottery-image { @apply m-0 aspect-[2/1] overflow-hidden; }
+  .lottery-image img { @apply block size-full object-cover; }
+  .lottery-image.placeholder { @apply relative m-3 mb-0 flex items-center justify-center rounded-[20px] bg-paper p-6 text-center text-[2rem] leading-tight font-bold tracking-[-0.02em] sm:text-5xl; }
+  .lottery-image.placeholder::before { content: "Kerala Lottery"; @apply absolute top-4 left-0 w-full text-center text-[12px] font-semibold tracking-[.14em] uppercase; }
+
+  /* Last 3 draws: three small cards */
+  .strip { @apply mb-5 grid grid-cols-3 gap-2.5; }
+  .strip a { @apply flex min-h-24 flex-col justify-between gap-1 rounded-[20px] px-3 py-3 no-underline transition-transform active:scale-[.97]; }
+  .strip .sd { @apply text-[15px] leading-tight font-bold; }
+  .strip .sl { @apply text-[13px] leading-snug; }
+  .strip .sf { @apply text-[13px] font-semibold tracking-wide tabular-nums; }
+  .strip a[aria-current="page"] { @apply bg-ink text-paper shadow-lift; }
 
   /* Ticket check */
-  .ticket-check { @apply my-5 rounded-3xl border-2 border-ink bg-paper p-4 sm:p-5; }
-  .ticket-check label { @apply mb-2 block font-bold; }
+  .ticket-check { @apply my-5 rounded-[28px] p-5 sm:p-7; }
+  .ticket-check label { @apply mb-2 block text-[1.25rem] leading-snug font-bold tracking-[-0.01em]; }
   .ticket-check .row { @apply flex gap-2; }
-  .ticket-check input, .ticket-check select { @apply min-h-13 w-full rounded-2xl border border-ink bg-paper px-4 text-lg font-semibold outline-none focus:border-2; }
-  .ticket-check input { @apply flex-1 tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-ink; }
-  .ticket-check select { @apply mb-4; }
-  .ticket-check button { @apply min-h-13 shrink-0 rounded-2xl bg-ink px-5 text-lg font-bold text-paper active:scale-[.98]; }
+  .ticket-check input, .ticket-check select { @apply min-h-13 w-full rounded-2xl border-2 border-transparent bg-paper px-4 text-lg font-semibold outline-none focus:border-ink; }
+  .ticket-check input { @apply min-w-0 flex-1 tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-ink; }
+  .ticket-check select { @apply mb-5 appearance-none; }
+  .ticket-check button { @apply min-h-13 shrink-0 rounded-full bg-ink px-6 text-lg font-semibold text-paper active:scale-[.97]; }
   .check-result:empty { @apply hidden; }
   .check-result { @apply mt-4 flex flex-col gap-3; }
   .check-result p { @apply m-0; }
   .check-result .win { @apply rounded-2xl bg-ink px-4 py-3 text-lg leading-snug font-bold text-paper; }
   .check-result .win.maybe { @apply border-2 border-ink bg-paper text-ink; }
-  .check-result .lose { @apply rounded-2xl border border-ink px-4 py-3 font-bold; }
-  .check-result .warn { @apply rounded-2xl border border-dashed border-ink px-4 py-3 font-semibold; }
+  .check-result .lose { @apply rounded-2xl bg-paper px-4 py-3 font-bold; }
+  .check-result .warn { @apply rounded-2xl border-2 border-dashed border-ink bg-paper px-4 py-3 font-semibold; }
   .check-result .note { @apply text-[15px]; }
   .check-group { @apply flex flex-col gap-2; }
-  .check-group h3 { @apply m-0 mb-1 text-xs font-bold tracking-[.1em] uppercase; }
-  .match { @apply flex items-center justify-between gap-3 rounded-xl border border-ink px-3 py-2; }
-  .check-close .match { @apply border-dashed; }
+  .check-group h3 { @apply m-0 mb-1 text-[13px] font-semibold tracking-[.08em] uppercase; }
+  .match { @apply flex items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2; }
+  .check-close .match { @apply border border-dashed border-ink; }
   .match .num { @apply text-lg font-bold tracking-wide tabular-nums; }
   .match mark { @apply rounded bg-ink px-0.5 text-paper; }
   .match .prize { @apply text-right text-sm; }
 
-  /* Prize tiers: same order; the 1st prize is the big black card */
+  /* Prize tiers: one card each; the 1st prize and consolation sit in the hero */
   .prizes { @apply space-y-3; }
-  .tier { @apply rounded-3xl border border-ink bg-paper p-4 sm:p-5; }
-  .tier h3 { @apply m-0 mb-3 flex flex-wrap items-center justify-between gap-2 text-lg font-bold; }
-  .tier .amount { @apply rounded-full border border-ink px-3 py-1 text-base font-bold; }
+  .tier { @apply rounded-[24px] p-5 sm:p-6; }
+  .tier h3 { @apply m-0 mb-3 flex flex-wrap items-center justify-between gap-2 text-lg font-bold tracking-[-0.01em]; }
+  .tier .amount { @apply rounded-full bg-paper px-3 py-0.5 text-base font-semibold; }
   .tickets { @apply m-0 flex list-none flex-wrap gap-2 p-0; }
-  .tickets li { @apply rounded-xl border border-ink px-3 py-1.5; }
-  .ticket { @apply text-xl font-extrabold tracking-wide tabular-nums; }
+  .tickets li { @apply rounded-xl bg-paper px-3 py-1.5; }
+  .ticket { @apply text-xl font-bold tracking-wide tabular-nums; }
   .place { @apply ml-1 text-sm; }
-  .tier-first { @apply border-ink bg-ink p-5 text-paper sm:p-6; }
-  .tier-first h3 { @apply text-xl; }
-  .tier-first .amount { @apply border-paper bg-paper text-lg text-ink; }
-  .tier-first .tickets li { @apply border-paper px-4 py-3; }
-  .tier-first .ticket { @apply text-4xl sm:text-5xl; }
-  .tier-first .place { @apply mt-1 ml-0 block text-base; }
+  .hero .tier { @apply rounded-none bg-transparent p-0 shadow-none; }
+  .hero .tier + .tier { @apply mt-5; }
+  .tier-first { @apply rounded-[22px]; }
+  .hero .tier-first { @apply rounded-[22px] bg-ink p-5 text-paper; }
+  .tier-first h3 { @apply text-base font-semibold; }
+  .tier-first .amount { @apply bg-paper text-ink; }
+  .tier-first .tickets li { @apply bg-transparent p-0; }
+  .tier-first .ticket { @apply text-[2.6rem] leading-none tracking-[-0.01em] sm:text-6xl; }
+  .tier-first .place { @apply mt-2 ml-0 block text-[15px]; }
+  .tier-cons h3 { @apply text-base; }
   .ending-note { @apply mt-1 mb-2 text-[15px]; }
   .endings { @apply m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(4.4em,1fr))] gap-1.5 p-0; }
-  .endings li { @apply rounded-lg border border-ink py-1.5 text-center text-lg font-bold tabular-nums; }
+  .endings li { @apply rounded-xl bg-paper py-1.5 text-center text-lg font-semibold tabular-nums; }
 
-  /* Lists and links */
-  .draw-list { @apply m-0 list-none space-y-2 p-0; }
-  .draw-list li { @apply rounded-2xl border border-ink px-4 py-3; }
-  .draw-list a { @apply font-bold no-underline hover:underline; }
-  .draw-list .d { @apply tabular-nums; }
-  .draw-list .fp { @apply block text-[15px]; }
+  /* Lists: one grouped card, rows split by thin white lines */
+  .draw-list { @apply m-0 list-none overflow-hidden rounded-[24px] p-0; }
+  .draw-list li + li { @apply border-t-2 border-paper; }
+  .draw-list a { @apply grid min-h-14 grid-cols-[1fr_auto] items-center gap-x-3 px-5 py-3 no-underline active:bg-paper; }
+  .draw-list .d { @apply col-start-1 font-semibold tabular-nums; }
+  .draw-list .n { @apply col-start-1 row-start-2 text-[15px]; }
+  .draw-list .fp { @apply col-start-2 row-span-2 row-start-1 text-right font-bold tracking-wide tabular-nums; }
   .chips { @apply m-0 flex list-none flex-wrap gap-2 p-0; }
-  .chips li { @apply flex items-center gap-1 rounded-full border border-ink pr-3; }
-  .chips a { @apply inline-flex min-h-11 items-center pl-4 font-bold no-underline; }
+  .chips li { @apply flex items-center gap-1 rounded-full pr-4; }
+  .chips a { @apply inline-flex min-h-11 items-center pl-4 font-semibold no-underline; }
   .pager { @apply my-6 flex flex-col gap-2 sm:flex-row sm:justify-between; }
-  .pager a { @apply flex min-h-12 items-center rounded-2xl border border-ink px-4 font-semibold no-underline; }
+  .pager a { @apply flex min-h-13 items-center rounded-full px-5 font-semibold no-underline; }
 
   /* Guessing. --accent is black unless site.toml sets [predictions] accent
      (then it colours only the countdown and the matched numbers). */
-  .guess-h1 { @apply mt-5 text-4xl leading-[1.05] font-black tracking-tight sm:text-5xl; }
-  .guess-disclaimer { @apply my-3 text-[15px] font-semibold; }
-  .countdown { @apply my-5 flex flex-wrap items-baseline justify-between gap-x-3 rounded-3xl border-[3px] p-5;
-    border-color: var(--accent, #000); }
-  .cd-label { @apply text-lg font-bold; }
-  .cd-time { @apply text-4xl font-black tracking-tight tabular-nums; color: var(--accent, #000); }
-  .countdown.coming .cd-label { @apply text-2xl font-black; color: var(--accent, #000); }
-  .guess-card { @apply my-5 rounded-3xl border-[3px] border-ink p-4 sm:p-5; }
-  .guess-card h2 { @apply mt-0 mb-4 text-xl font-extrabold; }
+  .guess-h1 { @apply mt-6; }
+  .guess-disclaimer { @apply my-3 text-[15px]; }
+  .countdown { @apply my-5 rounded-[28px] p-6; }
+  .cd-next { @apply m-0 text-[15px] font-semibold; }
+  .cd-row { @apply m-0 mt-1 flex flex-wrap items-baseline justify-between gap-x-3; }
+  .cd-label { @apply text-[1.25rem] font-bold tracking-[-0.01em]; }
+  .cd-time { @apply text-5xl leading-tight font-bold tracking-[-0.03em] tabular-nums; color: var(--accent, #000); }
+  .cd-time.fade { animation: cd-fade .5s ease-out; }
+  .countdown.coming .cd-label { @apply text-[1.75rem] leading-tight; color: var(--accent, #000); }
+  .guess-card { @apply my-5 rounded-[28px] p-5 sm:p-7; }
+  .guess-card h2 { @apply mt-0 mb-1 text-[1.25rem]; }
   .guess-card h2 a { @apply no-underline hover:underline; }
+  .guess-status { @apply m-0 mb-4 font-semibold; }
   .guess-status.hit { color: var(--accent, #000); }
   .guess-nums { @apply m-0 grid list-none grid-cols-4 gap-2 p-0 sm:grid-cols-6; }
-  .guess-nums li { @apply flex min-h-14 flex-col items-center justify-center rounded-xl border-2 border-ink py-2 text-center; }
-  .guess-nums span { @apply text-xl font-black tabular-nums; }
-  .guess-nums .hit { @apply text-paper; background: var(--accent, #000); border-color: var(--accent, #000); }
-  .guess-nums small { @apply px-1 text-[11px] leading-tight font-bold break-words; }
-  .guess-saved { @apply mt-4 mb-0 text-[15px] font-semibold; }
-  .guess-past { @apply m-0 list-none space-y-2 p-0; }
-  .guess-past a { @apply grid grid-cols-[1fr_auto] items-center gap-x-3 rounded-2xl border-2 border-ink px-4 py-3 no-underline; }
-  .gp-date { @apply col-start-1 row-start-1 font-bold tabular-nums; }
-  .gp-lot { @apply col-start-1 row-start-2 text-[15px]; }
-  .gp-score { @apply col-start-2 row-span-2 row-start-1 text-right text-[15px] font-bold; }
+  .guess-nums li { @apply flex min-h-14 flex-col items-center justify-center rounded-2xl bg-paper py-2 text-center; }
+  .guess-nums span { @apply text-lg font-bold tabular-nums; }
+  .guess-nums .hit { @apply text-paper; background: var(--accent, #000); }
+  .guess-nums small { @apply px-1 text-[11px] leading-tight font-semibold break-words; }
+  .guess-saved { @apply mt-4 mb-0 text-[15px]; }
+  .guess-past { @apply m-0 grid list-none grid-cols-2 gap-2.5 p-0 sm:grid-cols-3; }
+  .guess-past a { @apply flex h-full min-h-28 flex-col rounded-[22px] px-4 py-3.5 no-underline active:scale-[.98]; }
+  .gp-date { @apply font-bold tabular-nums; }
+  .gp-lot { @apply text-[15px]; }
+  .gp-score { @apply mt-auto pt-2 text-[15px] leading-snug font-semibold; }
   .gp-score.hit { color: var(--accent, #000); }
-  .guess-rule { @apply mt-8 rounded-2xl border-2 border-ink; }
-  .guess-rule summary { @apply flex min-h-12 cursor-pointer items-center px-4 font-bold; }
-  .guess-rule p { @apply m-0 px-4 pb-4 text-[15px]; }
+  .guess-rule { @apply mt-8 rounded-[22px]; }
+  .guess-rule summary { @apply flex min-h-13 cursor-pointer items-center px-5 font-semibold; }
+  .guess-rule p { @apply m-0 px-5 pb-5 text-[15px]; }
 
   /* Ad slots, disclaimer, footer */
-  .ad-slot { @apply my-4 block min-h-[250px] rounded-2xl border border-dashed border-ink; }
+  .ad-slot { @apply my-5 block min-h-[250px] rounded-[22px] border border-dashed border-ink; }
   .disclaimer { @apply mt-10 text-[15px]; }
-  .disclaimer-in { @apply rounded-2xl border border-ink p-4; }
+  .disclaimer-in { @apply rounded-[22px] p-5; }
   .disclaimer a { @apply font-semibold; }
-  footer { @apply pt-4 pb-8 text-[15px]; }
+  footer { @apply pt-4 pb-10 text-[15px]; }
   footer nav { @apply flex flex-wrap gap-x-5; }
   footer nav a { @apply inline-flex min-h-11 items-center; }
 }
+
+@keyframes cd-fade { from { opacity: .25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cd-time.fade { animation: none; } }

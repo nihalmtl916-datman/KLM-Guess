@@ -4,9 +4,9 @@
 {% block main %}
 <h1 class="guess-h1">{{ t.guess_one_heading | replace("{lottery}", p.lottery_name) | replace("{date}", p.draw_date | long_date) }}</h1>
 {{ m.guess_disclaimer(t) }}
-{{ m.countdown(t, latest_guess, release) }}
+{{ m.countdown(t, latest_guess, release, next_draws) }}
 <section class="guess-card">
-  <h2 class="guess-status{% if p.state == 'scored' and p.score.count %} hit{% endif %}">{{ m.guess_status(p, t) }}</h2>
+  <p class="guess-status{% if p.state == 'scored' and p.score.count %} hit{% endif %}">{{ m.guess_status(p, t) }}</p>
   {{ m.guess_numbers(p, t) }}
 </section>
 {{ m.guess_rule(t) }}

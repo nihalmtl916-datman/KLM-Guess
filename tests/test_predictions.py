@@ -260,3 +260,30 @@ def test_no_draw_marker_only_when_list_shows_a_later_draw(tmp_path, monkeypatch)
     rows_no_later = [{"draw_date": "2026-10-01"}]
     (tmp_path / "n" / "2026-10-02.json").unlink()
     assert daily.mark_no_draws(rows_no_later, "2026-10-10", now) == []
+
+
+def test_countdown_names_the_next_draw(pred_site):
+    html = (pred_site / "guessing" / "index.html").read_text()
+    # newest guess is for Sun 20 Dec, so the next numbers are for Monday 21 Dec
+    assert '<p class="cd-next">Next: Bhagyathara, Monday</p>' in html
+    days = json.loads(re.search(r'data-next="([^"]*)"', html)[1].replace("&#34;", '"'))
+    assert days["2026-12-21"] == "Bhagyathara"
+
+
+def test_last_guess_stays_on_top_until_new_numbers(tmp_path):
+    pdir, ndir = tmp_path / "predictions", tmp_path / "no_draw"
+    nums = ["4011"] + [f"{i:04d}" for i in range(9000, 9029)]
+    write_pred(pdir, "2026-12-16", "DHANALEKSHMI", nums)   # scored, nothing upcoming
+    write_pred(pdir, "2026-12-11", "SUVARNA KERALAM", nums)
+    ndir.mkdir()
+    mp = pytest.MonkeyPatch()
+    mp.setattr(build_site, "PREDICTIONS_DIR", pdir)
+    mp.setattr(build_site, "NO_DRAW_DIR", ndir)
+    build_site.build(out=tmp_path / "site", show_ads=False, noindex=False, today="2026-12-17")
+    mp.undo()
+    main = (tmp_path / "site" / "guessing" / "index.html").read_text().split("<main>")[1]
+    card = main.split('<section class="guess-card">')[1].split("</section>")[0]
+    assert "Dhanalekshmi" in card and '<li class="hit"><span>4011</span>' in card
+    assert len(re.findall(r"<li[^>]*><span>\d{4}</span>", card)) == 30
+    past = main.split("Past guesses")[1]
+    assert "/guessing/2026-12-11/" in past and "/guessing/2026-12-16/" not in past

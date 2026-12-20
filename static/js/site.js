@@ -17,9 +17,10 @@
     return d.toISOString().slice(0, 10);
   }
   var today = istToday(), yesterday = addDays(today, -1);
-  document.querySelectorAll(".strip a[data-date]").forEach(function (a) {
-    if (a.dataset.date === today) a.textContent = T.strip_today;
-    else if (a.dataset.date === yesterday) a.textContent = T.strip_yesterday;
+  document.querySelectorAll(".strip a[data-date] .sd").forEach(function (el) {
+    var d = el.parentNode.dataset.date;
+    if (d === today) el.textContent = T.strip_today;
+    else if (d === yesterday) el.textContent = T.strip_yesterday;
     // otherwise keep the built label, e.g. "16 December"
   });
 
@@ -44,16 +45,31 @@
     var rel = box.dataset.release.split(":"), release = +rel[0] * 60 + +rel[1];
     var now = istNow(), date = istToday(), tomorrow = addDays(date, 1);
     var label = box.querySelector(".cd-label"), time = box.querySelector(".cd-time");
-    var left;
-    if (box.dataset.latest >= tomorrow) left = 24 * 60 - now + release;  // tomorrow's are out
-    else if (now < release) left = release - now;
-    else if (now < COMING_UNTIL) {
-      box.classList.add("coming");
-      label.textContent = T.guess_coming; time.textContent = "";
-      return;
-    } else left = 24 * 60 - now + release;
-    box.classList.remove("coming");
-    label.textContent = T.guess_next_in; time.textContent = duration(left);
+    var left, target = tomorrow;  // target: the draw the next numbers are for
+    if (box.dataset.latest >= tomorrow) {  // tomorrow's are out
+      left = 24 * 60 - now + release; target = addDays(date, 2);
+    } else if (now < release) left = release - now;
+    else if (now < COMING_UNTIL) left = null;
+    else { left = 24 * 60 - now + release; target = addDays(date, 2); }
+    showNext(box, target);
+    var text = left === null ? "" : duration(left);
+    box.classList.toggle("coming", left === null);
+    label.textContent = left === null ? T.guess_coming : T.guess_next_in;
+    if (time.textContent !== text) {  // subtle fade when the time changes
+      time.classList.remove("fade"); void time.offsetWidth; time.classList.add("fade");
+      time.textContent = text;
+    }
+  }
+  // "Next: Bhagyathara, Monday" (or just the weekday when the lottery isn't certain)
+  function showNext(box, target) {
+    var el = box.querySelector(".cd-next");
+    if (!el || !T.guess_next) return;
+    var days = JSON.parse(box.dataset.next || "{}");
+    var weekday = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" })
+      .format(new Date(target + "T00:00:00Z"));
+    var name = days[target];
+    el.textContent = (name ? T.guess_next.replace("{lottery}", name) : T.guess_next_day)
+      .replace("{weekday}", weekday);
   }
   document.querySelectorAll(".countdown[data-release]").forEach(function (box) {
     tickCountdown(box);
