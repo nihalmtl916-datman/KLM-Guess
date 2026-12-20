@@ -28,4 +28,4 @@ share = "static/img/share.jpg" # default 1200x630 preview for pages without a lo
 enabled = true
 per_draw = 30
 release_ist = "17:30"   # the time the countdown counts to (India time)
-accent = ""             # "" = pure black and white; e.g. "#d32f2f" = red countdown and matches
+accent = "#d32f2f"      # red countdown and matched numbers; "" = pure black and white
