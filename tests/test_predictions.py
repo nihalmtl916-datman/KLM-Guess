@@ -172,7 +172,13 @@ def pred_site(tmp_path_factory):
     write_pred(pdir, "2026-12-20", "SAMRUDHI", nums)               # upcoming
     write_pred(pdir, "2026-10-02", "SUVARNA KERALAM", nums)        # older than 30 days
     ndir.mkdir()
+    rdir = tmp / "results"                  # results up to 19 Dec only, so 20 Dec stays upcoming
+    rdir.mkdir()
+    for f in build_site.RESULTS_DIR.glob("*.json"):
+        if f.name[:10] <= "2026-12-19":
+            (rdir / f.name).write_bytes(f.read_bytes())
     mp = pytest.MonkeyPatch()
+    mp.setattr(build_site, "RESULTS_DIR", rdir)
     mp.setattr(build_site, "PREDICTIONS_DIR", pdir)
     mp.setattr(build_site, "NO_DRAW_DIR", ndir)
     out = tmp / "site"

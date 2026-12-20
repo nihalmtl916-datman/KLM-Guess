@@ -35,7 +35,7 @@ def test_one_page_per_draw(site):
 def test_every_page_has_the_basics(site):
     for p in pages(site):
         html = p.read_text()
-        assert '<html lang="en">' in html, p
+        assert '<html lang="en"' in html, p
         assert re.search(r"<title>[^<]{10,}</title>", html), p
         assert re.search(r'<meta name="description" content="[^"]{30,}">', html), p
         assert '<link rel="canonical" href="https://klm-guess.nihalmtl916.workers.dev/' in html, p
