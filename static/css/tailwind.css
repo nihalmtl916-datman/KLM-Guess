@@ -107,6 +107,10 @@
   .tickets li { @apply rounded-xl bg-paper px-3 py-1.5; }
   .ticket { @apply text-xl font-bold tracking-wide tabular-nums; }
   .place { @apply ml-1 text-sm; }
+  .nw { @apply whitespace-nowrap; }
+  .cons-group { @apply rounded-2xl bg-paper px-4 py-3; }
+  .cons-group .ticket { @apply block text-[1.75rem] leading-tight; }
+  .series { @apply m-0 mt-1.5 flex list-none flex-wrap gap-x-2 gap-y-0.5 p-0 text-[14px] font-semibold tracking-wide; }
   .hero .tier { @apply rounded-none bg-transparent p-0 shadow-none; }
   .hero .tier + .tier { @apply mt-5; }
   .tier-first { @apply rounded-[22px]; }

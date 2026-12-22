@@ -191,8 +191,8 @@
         close.slice(0, MAX_LIST).forEach(function (p) { row(cbox, p, last3); });
       }
     }
-    if (d.length >= 4) say(out, T.check_need_full, "note");
-    say(out, T.check_verify, "note");
+    // one short note under the answer
+    say(out, d.length >= 4 ? T.check_need_full : T.check_verify, "note");
   }
 
   var cache = {};
