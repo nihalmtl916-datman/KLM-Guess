@@ -47,11 +47,13 @@
   <h3><span>{{ tier_label(tier.tier) }} {{ t.prize }}</span>{% if tier.amount %} <span class="amount">{{ tier.amount | rupees }}</span>{% endif %}</h3>
   {% if tier.tier == "Cons" and tier.tickets | length > 1 and same_number(tier.tickets) %}
   {# Consolation: one number in many series. Shown once, with the series letters
-     underneath; the full ticket numbers stay in the page text for readers and search. #}
+     underneath; every full ticket number is in a standard collapsed section below. #}
   <div class="cons-group">
-    <span class="ticket" aria-hidden="true">{{ tier.tickets[0].split()[-1] }}</span>
-    <ul class="series" aria-hidden="true">{% for ticket in tier.tickets %}<li>{{ ticket.split()[0] }}</li>{% endfor %}</ul>
-    <p class="sr-only">{{ tier.tickets | join(", ") }}</p>
+    <span class="ticket">{{ tier.tickets[0].split()[-1] }}</span>
+    <ul class="series">{% for ticket in tier.tickets %}<li>{{ ticket.split()[0] }}</li>{% endfor %}</ul>
+    <details class="all-tickets"><summary>{{ t.show_all_tickets | replace("{count}", tier.tickets | length) }}</summary>
+      <ul>{% for ticket in tier.tickets %}<li>{{ ticket }}</li>{% endfor %}</ul>
+    </details>
   </div>
   {% elif tier.tickets %}
   <ul class="tickets">

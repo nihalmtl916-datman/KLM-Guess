@@ -182,8 +182,12 @@ def test_consolation_number_shown_once_with_all_tickets_in_text(site):
             continue
         group = re.search(r'<div class="cons-group">(.*?)</div>', html, re.S)[1]
         number = cons["tickets"][0].split()[-1]
-        assert group.count(f">{number}<") == 1          # the number once, large
-        assert ", ".join(cons["tickets"]) in group        # every full ticket stays in the text
+        assert group.count(f'<span class="ticket">{number}<') == 1   # the number once, large
+        # every full ticket in a standard collapsed section, not hidden with CSS
+        details = re.search(r'<details class="all-tickets"><summary>Show all (\d+) tickets</summary>(.*?)</details>', group, re.S)
+        assert details and int(details[1]) == len(cons["tickets"])
+        assert re.findall(r"<li>([A-Z]{2} \d{6})</li>", details[2]) == cons["tickets"]
+        assert "sr-only" not in html
         break
     else:
         raise AssertionError("no consolation tier found")

@@ -41,6 +41,7 @@ search_button = "Check"
 search_noscript = "Ticket search needs JavaScript. You can also open the result page for your draw date and look for your number."
 
 # Ticket check messages ({ticket}, {prize}, {amount}, {digits} are filled in)
+show_all_tickets = "Show all {count} tickets"
 check_label = "Check your ticket: full number or last 4 digits"
 check_bad_input = "Enter a full ticket like KU 662632, or just the last 4 digits like 2632."
 check_won = "{ticket} WON the {prize} prize: {amount}."
