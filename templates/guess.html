@@ -2,7 +2,7 @@
 {% block title %}{{ p.lottery_name }} Guess {{ p.draw_date | short_date }}: 30 random numbers | {{ site.name }}{% endblock %}
 {% block description %}30 random numbers for {{ p.lottery_name }} on {{ p.draw_date | long_date }}, for fun{% if p.score %}: {{ p.score.count }} of {{ p.count }} matched{% endif %}. Not predictions.{% endblock %}
 {% block main %}
-<h1 class="guess-h1">{{ t.guess_one_heading | replace("{lottery}", p.lottery_name) | replace("{date}", p.draw_date | long_date) }}</h1>
+<h1 class="guess-h1">{{ t.guess_one_heading | replace("{lottery}", p.lottery_name) | replace("{date}", p.draw_date | day_long) }}</h1>
 {{ m.guess_disclaimer(t) }}
 {{ m.countdown(t, latest_guess, release, next_draws) }}
 <section class="guess-card">
@@ -11,5 +11,4 @@
 </section>
 {{ m.guess_rule(t) }}
 {% endblock %}
-{% block site_disclaimer %}{% endblock %}
 {% block scripts %}{{ m.site_text(search_text) }}<script src="/static/js/site.js" defer></script>{% endblock %}

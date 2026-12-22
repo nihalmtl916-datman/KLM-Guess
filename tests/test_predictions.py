@@ -195,7 +195,7 @@ def test_guessing_page(pred_site):
     assert 'class="countdown" data-latest="2026-12-20" data-release="17:30"' in main
     upcoming = main.split("Past guesses")[0]
     assert "Samrudhi" in upcoming and "Saved at 9:00 PM IST, before the draw" in upcoming
-    assert re.search(r'<span class="gp-date">16 December</span><span class="gp-lot">Dhanalekshmi</span>'
+    assert re.search(r'<span class="gp-date">16 Dec</span><span class="gp-lot">Dhanalekshmi</span>'
                      r'<span class="gp-score hit">\s*1 of 30 matched', main)
     assert "Not scored: Sthree" in main
     assert "<details" in main and "How matches are counted" in main
@@ -287,3 +287,19 @@ def test_last_guess_stays_on_top_until_new_numbers(tmp_path):
     assert len(re.findall(r"<li[^>]*><span>\d{4}</span>", card)) == 30
     past = main.split("Past guesses")[1]
     assert "/guessing/2026-12-11/" in past and "/guessing/2026-12-16/" not in past
+
+
+def test_footer_note_replaces_long_disclaimer(pred_site):
+    for page in ["index.html", "archive/index.html", "guessing/index.html"]:
+        html = (pred_site / page).read_text()
+        assert "Information only. Not affiliated with the Government of Kerala. " \
+               "Verify results with the" in html
+        assert "Department of Kerala State Lotteries" not in html.split("<main>")[1].split("</footer>")[0]
+    for page in ["about/index.html", "terms/index.html"]:
+        assert 'class="disclaimer-full"' in (pred_site / page).read_text()
+
+
+def test_list_dates_have_no_year(pred_site):
+    main = (pred_site / "archive" / "index.html").read_text().split("<main>")[1]
+    assert re.findall(r'<span class="d">([^<]+)<', main)[0] in {"19 Dec", "20 Dec"}
+    assert not re.search(r'<span class="d">[^<]*20\d\d<', main)

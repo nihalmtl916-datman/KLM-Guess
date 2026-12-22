@@ -9,6 +9,8 @@ footer_contact = "Contact"
 footer_privacy = "Privacy"
 footer_terms = "Terms"
 
+footer_note_before = "Information only. Not affiliated with the Government of Kerala. Verify results with the "
+footer_note_link = "official source"
 disclaimer_title = "Disclaimer"
 disclaimer = "Results on this site are for information only. This site is not affiliated with the Government of Kerala or the Department of Kerala State Lotteries. Always verify results with the official Kerala State Lotteries source and the Kerala Government Gazette before claiming a prize."
 official_source = "Official source"

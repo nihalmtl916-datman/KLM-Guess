@@ -28,7 +28,7 @@
   a { @apply text-ink underline-offset-4; }
   h1 { @apply mt-2 mb-1 text-[2rem] leading-[1.12] font-bold tracking-[-0.02em] sm:text-5xl; }
   h2 { @apply mt-10 mb-4 text-[1.5rem] leading-tight font-bold tracking-[-0.015em]; }
-  main, .disclaimer, footer, .ad-end { @apply mx-auto max-w-3xl px-5; }
+  main, footer, .ad-end { @apply mx-auto max-w-3xl px-5; }
   main { @apply pt-4; }
 }
 
@@ -39,13 +39,13 @@
     box-shadow: 0 1px 0 rgb(0 0 0 / 8%); }
   .top-in { @apply mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 px-5; }
   .brand { @apply flex min-h-12 items-center text-[17px] font-semibold tracking-[-0.01em] no-underline; }
-  .top nav { @apply -mx-2 flex w-[calc(100%+1rem)] justify-between pb-2 sm:w-auto sm:justify-end sm:gap-1 sm:pb-0; }
+  .top nav { @apply -ml-2.5 flex w-[calc(100%+0.625rem)] justify-between pr-2 pb-2 sm:w-auto sm:justify-end sm:gap-1 sm:pb-0; }
   .top nav a { @apply flex min-h-10 items-center rounded-full px-2.5 text-[14px] sm:px-3 sm:text-[15px] font-medium whitespace-nowrap no-underline; }
   .top nav a[aria-current="page"] { @apply bg-ink text-paper; }
 
   /* Shared card look */
   .hero, .tier, .ticket-check, .guess-card, .countdown, .strip a, .guess-past a,
-  .draw-list, .guess-rule, .disclaimer-in, .pager a, .chips li {
+  .draw-list, .guess-rule, .disclaimer-full, .pager a, .chips li {
     @apply bg-card shadow-soft;
   }
 
@@ -61,12 +61,13 @@
   /* Lottery image (2:1) and its placeholder until the images are uploaded */
   .lottery-image { @apply m-0 aspect-[2/1] overflow-hidden; }
   .lottery-image img { @apply block size-full object-cover; }
-  .lottery-image.placeholder { @apply relative m-3 mb-0 flex items-center justify-center rounded-[20px] bg-paper p-6 text-center text-[2rem] leading-tight font-bold tracking-[-0.02em] sm:text-5xl; }
-  .lottery-image.placeholder::before { content: "Kerala Lottery"; @apply absolute top-4 left-0 w-full text-center text-[12px] font-semibold tracking-[.14em] uppercase; }
+  .lottery-image.placeholder { @apply relative m-3 mb-0 flex aspect-[5/1] flex-col items-center justify-center rounded-[16px] bg-paper px-4 pt-4 pb-2 text-center text-[1.35rem] leading-tight font-bold tracking-[-0.02em] sm:text-3xl; }
+  .lottery-image.placeholder::before { content: "Kerala Lottery"; @apply absolute top-2 left-0 w-full text-center text-[10px] font-semibold tracking-[.14em] uppercase; }
 
   /* Last 3 draws: three small cards */
   .strip { @apply mb-5 grid grid-cols-3 gap-2.5; }
-  .strip a { @apply flex min-h-24 flex-col justify-between gap-1 rounded-[20px] px-3 py-3 no-underline transition-transform active:scale-[.97]; }
+  .strip a { @apply flex min-w-0 flex-col gap-0.5 rounded-[20px] px-3 py-3 no-underline transition-transform active:scale-[.97]; }
+  .strip span { @apply truncate; }
   .strip .sd { @apply text-[15px] leading-tight font-bold; }
   .strip .sl { @apply text-[13px] leading-snug; }
   .strip .sf { @apply text-[13px] font-semibold tracking-wide tabular-nums; }
@@ -77,16 +78,17 @@
   .ticket-check label { @apply mb-2 block text-[1.25rem] leading-snug font-bold tracking-[-0.01em]; }
   .ticket-check .row { @apply flex gap-2; }
   .ticket-check input, .ticket-check select { @apply min-h-13 w-full rounded-2xl border-2 border-transparent bg-paper px-4 text-lg font-semibold outline-none focus:border-ink; }
-  .ticket-check input { @apply min-w-0 flex-1 tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-ink; }
+  .ticket-check input { @apply min-w-0 flex-1 tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case; }
+  .ticket-check input::placeholder { color: rgb(0 0 0 / 40%); }
   .ticket-check select { @apply mb-5 appearance-none; }
   .ticket-check button { @apply min-h-13 shrink-0 rounded-full bg-ink px-6 text-lg font-semibold text-paper active:scale-[.97]; }
   .check-result:empty { @apply hidden; }
   .check-result { @apply mt-4 flex flex-col gap-3; }
   .check-result p { @apply m-0; }
-  .check-result .win { @apply rounded-2xl bg-ink px-4 py-3 text-lg leading-snug font-bold text-paper; }
+  .check-result .win { @apply rounded-2xl bg-ink px-4 py-3 text-[15px] leading-snug text-paper; }
   .check-result .win.maybe { @apply border-2 border-ink bg-paper text-ink; }
-  .check-result .lose { @apply rounded-2xl bg-paper px-4 py-3 font-bold; }
-  .check-result .warn { @apply rounded-2xl border-2 border-dashed border-ink bg-paper px-4 py-3 font-semibold; }
+  .check-result .lose { @apply rounded-2xl bg-paper px-4 py-3 text-[15px]; }
+  .check-result .warn { @apply rounded-2xl border-2 border-dashed border-ink bg-paper px-4 py-3 text-[15px]; }
   .check-result .note { @apply text-[15px]; }
   .check-group { @apply flex flex-col gap-2; }
   .check-group h3 { @apply m-0 mb-1 text-[13px] font-semibold tracking-[.08em] uppercase; }
@@ -166,10 +168,11 @@
 
   /* Ad slots, disclaimer, footer */
   .ad-slot { @apply my-5 block min-h-[250px] rounded-[22px] border border-dashed border-ink; }
-  .disclaimer { @apply mt-10 text-[15px]; }
-  .disclaimer-in { @apply rounded-[22px] p-5; }
-  .disclaimer a { @apply font-semibold; }
-  footer { @apply pt-4 pb-10 text-[15px]; }
+  .disclaimer-full { @apply mt-8 rounded-[22px] p-5 text-[15px]; }
+  .disclaimer-full a { @apply font-semibold; }
+  footer { @apply mt-10 pt-4 pb-10 text-[15px]; }
+  .footer-note { @apply m-0 mb-2 text-[13px] leading-snug; }
+  .footer-note a { @apply underline; }
   footer nav { @apply flex flex-wrap gap-x-5; }
   footer nav a { @apply inline-flex min-h-11 items-center; }
 }

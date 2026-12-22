@@ -7,7 +7,7 @@
 {{ m.countdown(t, latest_guess, release, next_draws) }}
 {% if featured %}
 <section class="guess-card">
-  <h2><a href="/guessing/{{ featured.draw_date }}/">{{ featured.lottery_name }} · {{ featured.draw_date | long_date }}</a></h2>
+  <h2><a href="/guessing/{{ featured.draw_date }}/">{{ featured.lottery_name }} · {{ featured.draw_date | day_long }}</a></h2>
   <p class="guess-status{% if featured.state == 'scored' and featured.score.count %} hit{% endif %}">{{ m.guess_status(featured, t) }}</p>
   {{ m.guess_numbers(featured, t) }}
 </section>
@@ -16,7 +16,7 @@
 <h2>{{ t.guess_past }}</h2>
 <ul class="guess-past">
 {% for p in past %}
-  <li><a href="/guessing/{{ p.draw_date }}/"><span class="gp-date">{{ p.draw_date | day_month }}</span><span class="gp-lot">{{ p.lottery_name }}</span><span class="gp-score{% if p.state == 'scored' and p.score.count %} hit{% endif %}">{{ m.guess_status(p, t) }}</span></a></li>
+  <li><a href="/guessing/{{ p.draw_date }}/"><span class="gp-date">{{ p.draw_date | day_mon }}</span><span class="gp-lot">{{ p.lottery_name }}</span><span class="gp-score{% if p.state == 'scored' and p.score.count %} hit{% endif %}">{{ m.guess_status(p, t) }}</span></a></li>
 {% endfor %}
 </ul>
 {% elif not featured %}
@@ -24,5 +24,4 @@
 {% endif %}
 {{ m.guess_rule(t) }}
 {% endblock %}
-{% block site_disclaimer %}{% endblock %}
 {% block scripts %}{{ m.site_text(search_text) }}<script src="/static/js/site.js" defer></script>{% endblock %}

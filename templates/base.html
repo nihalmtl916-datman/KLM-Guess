@@ -35,13 +35,8 @@
 {% block main %}{% endblock %}
 </main>
 {{ m.ad("end") }}
-{% block site_disclaimer %}
-<aside class="disclaimer" aria-label="{{ t.disclaimer_title }}"><div class="disclaimer-in">
-  <strong>{{ t.disclaimer_title }}:</strong> {{ t.disclaimer }}
-  <a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.official_source }}</a>
-</div></aside>
-{% endblock %}
 <footer>
+  <p class="footer-note">{{ t.footer_note_before }}<a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.footer_note_link }}</a>.</p>
   <nav aria-label="Site">
     <a href="/about/">{{ t.footer_about }}</a>
     <a href="/contact/">{{ t.footer_contact }}</a>

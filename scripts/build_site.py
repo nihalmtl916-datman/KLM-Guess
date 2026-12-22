@@ -74,6 +74,19 @@ def day_month(iso: str) -> str:
     return f"{d.day} {d:%B}"
 
 
+def day_mon(iso: str) -> str:
+    """'2026-12-18' -> '18 Dec' (lists and cards: no year)."""
+    d = date.fromisoformat(iso)
+    return f"{d.day} {d:%b}"
+
+
+def day_long(iso: str) -> str:
+    """'2026-12-20' -> 'Sunday, 20 December' (on-page text: the year is only in
+    month headings and in titles and descriptions for search engines)."""
+    d = date.fromisoformat(iso)
+    return f"{d:%A}, {d.day} {d:%B}"
+
+
 def short_date(iso: str) -> str:
     return date.fromisoformat(iso).strftime("%d-%m-%Y")
 
@@ -207,7 +220,7 @@ class Site:
             lstrip_blocks=True,
         )
         self.env.filters.update(rupees=rupees, long_date=long_date, short_date=short_date,
-                                day_month=day_month, tier_label=self.tier_label)
+                                day_month=day_month, day_mon=day_mon, day_long=day_long, tier_label=self.tier_label)
         self.env.globals.update(
             site=settings["site"], ads=settings["ads"], images=settings["images"],
             noindex=settings["seo"]["noindex"],

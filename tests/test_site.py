@@ -83,7 +83,7 @@ def test_css_colours_are_black_white_and_card_grey(site):
     colours = set(re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|oklch\([^)]*\)|hsla?\([^)]*\)", css))
     for c in colours:
         # black, white, the card grey, or black/white with transparency (shadows, header)
-        assert c in {"#000", "#fff", "#f5f5f7"} or re.fullmatch(r"#(000000|ffffff)[0-9a-f]{2}|#0000", c), c
+        assert c in {"#000", "#fff", "#f5f5f7"} or re.fullmatch(r"#(000000|ffffff)[0-9a-f]{2}|#000[0-9a-f]|#fff[0-9a-f]", c), c
     assert "#f5f5f7" in colours
     assert "gradient" not in css
 
@@ -108,7 +108,7 @@ def test_strip_labels_have_no_year(site):
     labels = re.findall(r'<span class="sd">([^<]+)<', strip)
     assert len(labels) == 3
     for text in labels:
-        assert re.fullmatch(r"\d{1,2} [A-Z][a-z]+", text), text
+        assert re.fullmatch(r"\d{1,2} [A-Z][a-z]{2}", text), text  # "18 Dec"
 
 
 def test_placeholder_when_no_lottery_image(site):
