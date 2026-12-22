@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = ROOT / "data" / "results"
 PREDICTIONS_DIR = ROOT / "data" / "predictions"
 NO_DRAW_DIR = ROOT / "data" / "no_draw"
+# Short names for the "last 3 draws" cards, by lottery slug (site.toml [short_names])
+SHORT_NAMES = tomllib.loads((ROOT / "site.toml").read_text()).get("short_names", {})
 PREDICTIONS_DAYS = 30  # the site shows the last 30 days; the repo keeps everything
 IST = ZoneInfo("Asia/Kolkata")
 OUT = ROOT / "site"
@@ -87,6 +89,18 @@ def day_long(iso: str) -> str:
     return f"{d:%A}, {d.day} {d:%B}"
 
 
+def same_number(tickets: list) -> bool:
+    """True when every ticket has the same number, only the series differs
+    (the usual consolation prize: MO 608673, MP 608673, ...)."""
+    return len({t.split()[-1] for t in tickets}) == 1 and all(len(t.split()) == 2 for t in tickets)
+
+
+def day_long_year(iso: str) -> str:
+    """'2026-12-20' -> 'Sunday, 20 December 2026' (draw date line, guess headings)."""
+    d = date.fromisoformat(iso)
+    return f"{d:%A}, {d.day} {d:%B %Y}"
+
+
 def short_date(iso: str) -> str:
     return date.fromisoformat(iso).strftime("%d-%m-%Y")
 
@@ -116,6 +130,7 @@ def load_draws() -> list:
             "date": d["draw_date"],
             "code": d["draw_code"],
             "lottery": name,
+            "short_name": SHORT_NAMES.get(slugify(name), name),
             "slug": slugify(name),
             "is_bumper": "BUMPER" in d["lottery"].upper(),
             "next_draw_date": d.get("next_draw_date"),
@@ -220,8 +235,10 @@ class Site:
             lstrip_blocks=True,
         )
         self.env.filters.update(rupees=rupees, long_date=long_date, short_date=short_date,
-                                day_month=day_month, day_mon=day_mon, day_long=day_long, tier_label=self.tier_label)
+                                day_month=day_month, day_mon=day_mon, day_long=day_long,
+                                day_long_year=day_long_year, tier_label=self.tier_label)
         self.env.globals.update(
+            same_number=same_number,
             site=settings["site"], ads=settings["ads"], images=settings["images"],
             noindex=settings["seo"]["noindex"],
             predictions_enabled=settings["predictions"]["enabled"],

@@ -9,7 +9,7 @@
   <select id="draw" name="draw">
     {% for d in draws %}<option value="{{ d.date }}">{{ d.date | day_mon }} – {{ d.lottery }} {{ d.code }}</option>{% endfor %}
   </select>
-  <label for="ticket">{{ t.check_label }}</label>
+  <label for="ticket">{{ t.search_ticket }}</label>
   <div class="row">
     <input id="ticket" name="ticket" inputmode="text" maxlength="12"
            placeholder="KU 662632 / 2632" autocapitalize="characters" required>

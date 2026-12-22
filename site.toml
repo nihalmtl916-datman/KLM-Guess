@@ -15,6 +15,12 @@ noindex = true
 [ads]
 show = false        # true shows the three reserved ad spaces (still no ad code)
 
+# Short names for the small "last 3 draws" cards (others use the full name)
+[short_names]
+suvarna-keralam = "Suvarna"
+thiruvonam-bumper = "Thiruvonam"
+pooja-bumper = "Pooja"
+
 [images]
 # One image per lottery, shown above the title: <slug>-600.webp, <slug>-1200.webp
 # and <slug>-share.jpg (its WhatsApp preview). Made by scripts/prepare_images.py.

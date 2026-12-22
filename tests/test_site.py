@@ -157,3 +157,37 @@ def test_ad_switch_shows_three_slots(tmp_path):
     build_site.build(out=tmp_path, show_ads=True)
     page = (tmp_path / "result" / DRAWS[-1] / "index.html").read_text()
     assert re.findall(r'data-ad-slot="(\w+)"', page) == ["top", "mid", "end"]
+
+
+def test_draw_date_line_has_year_and_time_kept_together(site):
+    html = (site / "result" / DRAWS[-1] / "index.html").read_text()
+    assert re.search(r'</time> <span class="nw">· 3:00 PM</span>', html)
+    assert re.search(r'<time datetime="[\d-]+">[A-Z][a-z]+day, \d{1,2} [A-Z][a-z]+ 20\d\d</time>', html)
+
+
+def test_strip_uses_short_names(site):
+    html = (site / "index.html").read_text()
+    strip = re.search(r'<nav class="strip".*?</nav>', html, re.S)[0]
+    names = re.findall(r'<span class="sl">([^<]+)<', strip)
+    assert len(names) == 3 and "Suvarna Keralam" not in names
+    assert build_site.SHORT_NAMES["suvarna-keralam"] == "Suvarna"
+
+
+def test_consolation_number_shown_once_with_all_tickets_in_text(site):
+    for d in DRAWS[-5:]:
+        html = (site / "result" / d / "index.html").read_text()
+        data = json.loads(re.search(rf'id="draw-{d}">(.*?)</script>', html)[1])
+        cons = next((t for t in data["tiers"] if t["tier"] == "Cons"), None)
+        if not cons or len(cons.get("tickets", [])) < 2:
+            continue
+        group = re.search(r'<div class="cons-group">(.*?)</div>', html, re.S)[1]
+        number = cons["tickets"][0].split()[-1]
+        assert group.count(f'<span class="ticket">{number}<') == 1   # the number once, large
+        # every full ticket in a standard collapsed section, not hidden with CSS
+        details = re.search(r'<details class="all-tickets"><summary>Show all (\d+) tickets</summary>(.*?)</details>', group, re.S)
+        assert details and int(details[1]) == len(cons["tickets"])
+        assert re.findall(r"<li>([A-Z]{2} \d{6})</li>", details[2]) == cons["tickets"]
+        assert "sr-only" not in html
+        break
+    else:
+        raise AssertionError("no consolation tier found")
