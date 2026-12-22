@@ -95,6 +95,28 @@ def test_cant_tell_skips_and_alerts(tmp_path, monkeypatch):
     assert not (tmp_path / "p").exists()
 
 
+def test_never_for_a_draw_already_drawn(tmp_path, monkeypatch):
+    monkeypatch.setattr(predict, "PREDICTIONS_DIR", tmp_path)
+    assert predict.main(["--lottery", "KARUNYA", "--date", "2026-12-19"]) == 1  # result saved (and past)
+    results = tmp_path / "results"
+    results.mkdir()
+    (results / "2099-01-02-XX-1.json").write_text("{}")
+    monkeypatch.setattr(predict, "RESULTS_DIR", results)
+    assert predict.main(["--lottery", "KARUNYA", "--date", "2099-01-02"]) == 1
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_backup_run_is_quiet_when_already_made(tmp_path, monkeypatch):
+    monkeypatch.setattr(predict, "PREDICTIONS_DIR", tmp_path)
+    write_pred(tmp_path, "2099-01-01", "SAMRUDHI", ["0001"])
+    monkeypatch.setattr(predict, "load_results", lambda: [])  # would be "can't tell"
+    out = tmp_path / "gh"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    assert predict.main(["--date", "2099-01-01"]) == 0
+    o = dict(line.split("=", 1) for line in out.read_text().splitlines())
+    assert o["alert"] == "false" and o["saved"] == "false"
+
+
 def test_manual_run_with_lottery(tmp_path, monkeypatch):
     monkeypatch.setattr(predict, "PREDICTIONS_DIR", tmp_path)
     monkeypatch.setattr(predict, "load_results", lambda: [])  # pattern not needed
@@ -150,7 +172,13 @@ def pred_site(tmp_path_factory):
     write_pred(pdir, "2026-12-20", "SAMRUDHI", nums)               # upcoming
     write_pred(pdir, "2026-10-02", "SUVARNA KERALAM", nums)        # older than 30 days
     ndir.mkdir()
+    rdir = tmp / "results"                  # results up to 19 Dec only, so 20 Dec stays upcoming
+    rdir.mkdir()
+    for f in build_site.RESULTS_DIR.glob("*.json"):
+        if f.name[:10] <= "2026-12-19":
+            (rdir / f.name).write_bytes(f.read_bytes())
     mp = pytest.MonkeyPatch()
+    mp.setattr(build_site, "RESULTS_DIR", rdir)
     mp.setattr(build_site, "PREDICTIONS_DIR", pdir)
     mp.setattr(build_site, "NO_DRAW_DIR", ndir)
     out = tmp / "site"
@@ -159,37 +187,46 @@ def pred_site(tmp_path_factory):
     return out
 
 
-def test_predictions_page(pred_site):
-    html = (pred_site / "predictions" / "index.html").read_text()
-    assert "random numbers, not real predictions" in html
-    assert "not affiliated with the Government of Kerala" in html
-    assert "How we count a match" in html
-    upcoming = html.split("Past predictions")[0]
-    assert "Samrudhi" in upcoming and "Result not out yet" in upcoming
-    assert "1 of 30 matched" in html                     # 16 Dec: 4011 is DL-82's 1st prize ending
-    assert "Not scored: a different draw" in html
-    assert "/predictions/2026-10-02/" not in html         # past 30 days only
+def test_guessing_page(pred_site):
+    html = (pred_site / "guessing" / "index.html").read_text()
+    main = html.split("<main>")[1].split("</main>")[0]
+    assert "Random numbers for fun. Not predictions, and no guarantee of winning. " \
+           "Not affiliated with the Government of Kerala." in main
+    assert 'class="countdown" data-latest="2026-12-20" data-release="17:30"' in main
+    upcoming = main.split("Past guesses")[0]
+    assert "Samrudhi" in upcoming and "Saved at 9:00 PM IST, before the draw" in upcoming
+    assert re.search(r'<span class="gp-date">16 December</span><span class="gp-lot">Dhanalekshmi</span>'
+                     r'<span class="gp-score hit">\s*1 of 30 matched', main)
+    assert "Not scored: Sthree" in main
+    assert "<details" in main and "How matches are counted" in main
+    assert "/guessing/2026-10-02/" not in main                # last 30 days only
+    # less wording: no intro, no long site disclaimer, no "prediction" in what users read
+    assert 'class="disclaimer"' not in html
+    assert "predict" not in re.sub(r"<[^>]+>", " ", main).lower().replace("not predictions", "")
 
 
-def test_prediction_page_highlights_matches(pred_site):
-    html = (pred_site / "predictions" / "2026-12-16" / "index.html").read_text()
+def test_guess_page_highlights_matches(pred_site):
+    html = (pred_site / "guessing" / "2026-12-16" / "index.html").read_text()
     hit = re.search(r'<li class="hit"><span>4011</span><small>([^<]+)</small>', html)
     assert hit and hit[1].startswith("1st, Consolation")
     nums = re.findall(r"<span>(\d{4})</span>", html)
     assert nums == sorted(nums) and len(nums) == 30        # shown smallest first
-    assert "Made on 1 December 2026, 9:00 PM IST" in html
     assert 'href="https://github.com/o/r/actions/runs/1"' in html
-    assert not (pred_site / "predictions" / "2026-10-02").exists()
+    assert "1 of 30 matched" in html and 'class="countdown"' in html
+    assert not (pred_site / "guessing" / "2026-10-02").exists()
+    assert not (pred_site / "predictions").exists()          # old address gone
 
 
-def test_result_page_links_to_predictions(pred_site):
-    assert 'href="/predictions/2026-12-16/"' in (pred_site / "result" / "2026-12-16" / "index.html").read_text()
-    assert "/predictions/" not in (pred_site / "result" / "2026-12-17" / "index.html").read_text().split("<main>")[1].split("</main>")[0]
+def test_result_page_links_to_guess(pred_site):
+    assert 'href="/guessing/2026-12-16/"' in (pred_site / "result" / "2026-12-16" / "index.html").read_text()
+    main = (pred_site / "result" / "2026-12-17" / "index.html").read_text().split("<main>")[1].split("</main>")[0]
+    assert "/guessing/" not in main
 
 
-def test_predictions_in_sitemap(pred_site):
+def test_guessing_in_sitemap(pred_site):
     sm = (pred_site / "sitemap.xml").read_text()
-    assert "/predictions/</loc>" in sm and "/predictions/2026-12-16/</loc>" in sm
+    assert "/guessing/</loc>" in sm and "/guessing/2026-12-16/</loc>" in sm
+    assert "/predictions/" not in sm
 
 
 def test_not_available_and_no_draw(tmp_path, monkeypatch):

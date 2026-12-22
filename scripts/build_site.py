@@ -6,7 +6,8 @@ The CSS is compiled with Tailwind (static/css/tailwind.css -> static/css/site.cs
 which needs Node; `npm ci` is run first if node_modules/ is missing.
 
 English only for now. Text lives in i18n/<lang>.toml and settings in site.toml,
-so Malayalam (Phase 3, under /ml/) and predictions (Phase 2) slot in later.
+so Malayalam (Phase 3, under /ml/) slots in later. "Predictions" are shown to
+users as "Guessing" (/guessing/); the data stays in data/predictions/.
 """
 
 import json
@@ -189,8 +190,10 @@ class Site:
             site=settings["site"], ads=settings["ads"], images=settings["images"],
             noindex=settings["seo"]["noindex"],
             predictions_enabled=settings["predictions"]["enabled"],
+            release=settings["predictions"]["release_ist"],
+            accent=settings["predictions"].get("accent") or None,
             search_text=dict(
-                {k: v for k, v in text.items() if k.startswith(("search_", "check_", "strip_"))},
+                {k: v for k, v in text.items() if k.startswith(("search_", "check_", "strip_", "guess_"))},
                 cons=text["cons"],
             ),
             t=text, lang="en", base=self.base, tier_label=self.tier_label,
@@ -324,16 +327,17 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
         separators=(",", ":"), ensure_ascii=False))
     site.render("search.html", "/search/", lastmod=latest["date"], draws=draws)
 
-    # Predictions: the next draw's numbers on top, then the last 30 days
+    # Guessing (internally "predictions"): the newest unscored guess on top,
+    # then the last 30 days. The countdown needs the newest guess's date.
     if settings["predictions"]["enabled"]:
+        site.env.globals["latest_guess"] = max(
+            (f.name[:10] for f in PREDICTIONS_DIR.glob("*.json")), default=None)
         pending = [p for p in predictions if p["state"] == "pending"]
         upcoming = pending[0] if pending else None
-        site.render("predictions.html", "/predictions/", lastmod=today,
-                    upcoming=upcoming, past=[p for p in predictions if p is not upcoming],
-                    per_draw=settings["predictions"]["per_draw"])
+        site.render("guessing.html", "/guessing/", lastmod=today,
+                    upcoming=upcoming, past=[p for p in predictions if p is not upcoming])
         for p in predictions:
-            site.render("prediction.html", f"/predictions/{p['draw_date']}/",
-                        lastmod=p["draw_date"], p=p)
+            site.render("guess.html", f"/guessing/{p['draw_date']}/", lastmod=p["draw_date"], p=p)
 
     # Info pages
     for page in ("about", "contact", "privacy", "terms"):
@@ -350,7 +354,7 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
             f"User-agent: *\nAllow: /\n\nSitemap: {site.base}/sitemap.xml\n")
 
     print(f"Built {len(site.pages)} pages ({len(draws)} draws, {len(lotteries)} lotteries, "
-          f"{len(predictions)} predictions) "
+          f"{len(predictions)} guesses) "
           f"into {out}/")
     return 0
 

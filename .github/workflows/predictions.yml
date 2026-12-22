@@ -1,12 +1,16 @@
 name: Predictions
 
-# 15:30 UTC = 9:00 PM IST: make tomorrow's random numbers and commit them.
+# Shown on the site as "Guessing". 12:00 UTC = 5:30 PM IST: make tomorrow's random
+# numbers and commit them. 13:00 and 14:30 UTC (6:30 and 8:00 PM IST) are backups in
+# case GitHub skips or delays a run; they do nothing if the numbers are already saved.
 # The commit (and this run's log) shows they were made before the draw.
 # Manual run: type the lottery name (and the date if not tomorrow) for a day the
 # scheduled run skipped because it couldn't tell which lottery is drawn.
 on:
   schedule:
-    - cron: "30 15 * * *"
+    - cron: "0 12 * * *"
+    - cron: "0 13 * * *"
+    - cron: "30 14 * * *"
   workflow_dispatch:
     inputs:
       lottery:
@@ -22,7 +26,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: daily-result   # same group as the result job: never push at the same time
+  group: predictions   # own group: a long result "watch" run must not hold this up
   cancel-in-progress: false
 
 jobs:
@@ -72,12 +76,13 @@ jobs:
           HOOK="$(printf %s "$HOOK" | tr -d '[:space:]')"
           if [ -n "$HOOK" ]; then curl -sS --fail -o /dev/null -X POST "$HOOK"; else echo "No deploy hook saved; skipping."; fi
 
+      # "Can't tell" alerts come from the 5:30 PM and 8 PM runs only (not twice more).
       - name: Telegram alert
-        if: failure() || steps.gen.outputs.alert == 'true'
+        if: failure() || (steps.gen.outputs.alert == 'true' && github.event.schedule != '0 13 * * *')
         env:
           TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          TEXT: "KLM-Guess predictions: ${{ steps.gen.outputs.message || 'the predictions job failed. See the Actions log.' }}"
+          TEXT: "KLM-Guess guessing: ${{ steps.gen.outputs.message || 'the guessing job failed. See the Actions log.' }}"
         run: |
           TOKEN="$(printf %s "$TOKEN" | tr -d '[:space:]')"
           CHAT_ID="$(printf %s "$CHAT_ID" | tr -d '[:space:]')"

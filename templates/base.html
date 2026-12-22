@@ -1,6 +1,6 @@
 {% import "macros.html" as m %}
 <!DOCTYPE html>
-<html lang="{{ lang }}">
+<html lang="{{ lang }}"{% if accent %} style="--accent: {{ accent }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,17 +28,19 @@
     <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>{{ t.nav_latest }}</a>
     <a href="/archive/"{% if path == "/archive/" %} aria-current="page"{% endif %}>{{ t.nav_archive }}</a>
     <a href="/search/"{% if path == "/search/" %} aria-current="page"{% endif %}>{{ t.nav_search }}</a>
-    {% if predictions_enabled %}<a href="/predictions/"{% if path.startswith("/predictions/") %} aria-current="page"{% endif %}>{{ t.nav_predictions }}</a>{% endif %}
+    {% if predictions_enabled %}<a href="/guessing/"{% if path.startswith("/guessing/") %} aria-current="page"{% endif %}>{{ t.nav_guessing }}</a>{% endif %}
   </nav>
 </div></header>
 <main>
 {% block main %}{% endblock %}
 </main>
 {{ m.ad("end") }}
+{% block site_disclaimer %}
 <aside class="disclaimer" aria-label="{{ t.disclaimer_title }}"><div class="disclaimer-in">
   <strong>{{ t.disclaimer_title }}:</strong> {{ t.disclaimer }}
   <a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.official_source }}</a>
 </div></aside>
+{% endblock %}
 <footer>
   <nav aria-label="Site">
     <a href="/about/">{{ t.footer_about }}</a>

@@ -104,23 +104,34 @@
   .pager { @apply my-6 flex flex-col gap-2 sm:flex-row sm:justify-between; }
   .pager a { @apply flex min-h-12 items-center rounded-2xl border border-ink px-4 font-semibold no-underline; }
 
-  /* Predictions */
-  .pred-disclaimer { @apply my-4 rounded-2xl border-2 border-ink p-4 font-semibold; }
-  .pred-rule { @apply mt-8 rounded-2xl border border-dashed border-ink p-4 text-[15px]; }
-  .pred-list { @apply m-0 list-none space-y-2 p-0; }
-  .pred-card { @apply rounded-3xl border border-ink p-4 sm:p-5; }
-  .pred-head { @apply flex flex-wrap items-center justify-between gap-2; }
-  .pred-head h3 { @apply m-0 text-lg font-bold; }
-  .pred-head h3 a { @apply no-underline hover:underline; }
-  .pred-score { @apply rounded-full bg-ink px-3 py-1 font-bold text-paper; }
-  .pred-state { @apply rounded-full border border-ink px-3 py-1 text-[15px] font-semibold; }
-  .pred-sub { @apply mt-3 mb-2 text-[15px]; }
-  .pred-nums { @apply m-0 grid list-none grid-cols-4 gap-1.5 p-0 sm:grid-cols-6; }
-  .pred-nums li { @apply flex flex-col items-center justify-center rounded-xl border border-ink py-2 text-center; }
-  .pred-nums span { @apply text-lg font-bold tabular-nums; }
-  .pred-nums .hit { @apply bg-ink text-paper; }
-  .pred-nums small { @apply px-1 text-[11px] leading-tight font-semibold break-words; }
-  .pred-meta { @apply mt-4 mb-0 text-[15px]; }
+  /* Guessing. --accent is black unless site.toml sets [predictions] accent
+     (then it colours only the countdown and the matched numbers). */
+  .guess-h1 { @apply mt-5 text-4xl leading-[1.05] font-black tracking-tight sm:text-5xl; }
+  .guess-disclaimer { @apply my-3 text-[15px] font-semibold; }
+  .countdown { @apply my-5 flex flex-wrap items-baseline justify-between gap-x-3 rounded-3xl border-[3px] p-5;
+    border-color: var(--accent, #000); }
+  .cd-label { @apply text-lg font-bold; }
+  .cd-time { @apply text-4xl font-black tracking-tight tabular-nums; color: var(--accent, #000); }
+  .countdown.coming .cd-label { @apply text-2xl font-black; color: var(--accent, #000); }
+  .guess-card { @apply my-5 rounded-3xl border-[3px] border-ink p-4 sm:p-5; }
+  .guess-card h2 { @apply mt-0 mb-4 text-xl font-extrabold; }
+  .guess-card h2 a { @apply no-underline hover:underline; }
+  .guess-status.hit { color: var(--accent, #000); }
+  .guess-nums { @apply m-0 grid list-none grid-cols-4 gap-2 p-0 sm:grid-cols-6; }
+  .guess-nums li { @apply flex min-h-14 flex-col items-center justify-center rounded-xl border-2 border-ink py-2 text-center; }
+  .guess-nums span { @apply text-xl font-black tabular-nums; }
+  .guess-nums .hit { @apply text-paper; background: var(--accent, #000); border-color: var(--accent, #000); }
+  .guess-nums small { @apply px-1 text-[11px] leading-tight font-bold break-words; }
+  .guess-saved { @apply mt-4 mb-0 text-[15px] font-semibold; }
+  .guess-past { @apply m-0 list-none space-y-2 p-0; }
+  .guess-past a { @apply grid grid-cols-[1fr_auto] items-center gap-x-3 rounded-2xl border-2 border-ink px-4 py-3 no-underline; }
+  .gp-date { @apply col-start-1 row-start-1 font-bold tabular-nums; }
+  .gp-lot { @apply col-start-1 row-start-2 text-[15px]; }
+  .gp-score { @apply col-start-2 row-span-2 row-start-1 text-right text-[15px] font-bold; }
+  .gp-score.hit { color: var(--accent, #000); }
+  .guess-rule { @apply mt-8 rounded-2xl border-2 border-ink; }
+  .guess-rule summary { @apply flex min-h-12 cursor-pointer items-center px-4 font-bold; }
+  .guess-rule p { @apply m-0 px-4 pb-4 text-[15px]; }
 
   /* Ad slots, disclaimer, footer */
   .ad-slot { @apply my-4 block min-h-[250px] rounded-2xl border border-dashed border-ink; }
