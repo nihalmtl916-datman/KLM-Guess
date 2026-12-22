@@ -7,7 +7,7 @@
 <form class="ticket-check" data-select="draw" autocomplete="off">
   <label for="draw">{{ t.search_date }}</label>
   <select id="draw" name="draw">
-    {% for d in draws %}<option value="{{ d.date }}">{{ d.date | short_date }} – {{ d.lottery }} {{ d.code }}</option>{% endfor %}
+    {% for d in draws %}<option value="{{ d.date }}">{{ d.date | day_mon }} – {{ d.lottery }} {{ d.code }}</option>{% endfor %}
   </select>
   <label for="ticket">{{ t.check_label }}</label>
   <div class="row">

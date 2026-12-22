@@ -2,9 +2,13 @@
 {% block title %}{{ lottery.name }} Lottery Results | {{ site.name }}{% endblock %}
 {% block description %}All {{ lottery.name }} lottery results: {{ lottery.count }} draws with 1st prize numbers, latest {{ lottery.latest.code }} on {{ lottery.latest.date | long_date }}.{% endblock %}
 {% block main %}
-{{ m.lottery_image(image, lottery.name) }}
-<h1>{{ lottery.name }} Lottery Results</h1>
-<p class="meta">{{ lottery.count }} {{ t.draws }}.</p>
+<section class="hero">
+  {{ m.lottery_image(image, lottery.name) }}
+  <div class="hero-body">
+    <h1>{{ lottery.name }} Lottery Results</h1>
+    <p class="meta">{{ lottery.count }} {{ t.draws }}.</p>
+  </div>
+</section>
 {{ m.ad("top") }}
 <ul class="draw-list">
 {% for d in draws %}{{ m.draw_row(d, t) }}{% endfor %}

@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import predict  # noqa: E402  (same folder)
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -71,6 +72,19 @@ def day_month(iso: str) -> str:
     """'2026-12-16' -> '16 December' (no year)."""
     d = date.fromisoformat(iso)
     return f"{d.day} {d:%B}"
+
+
+def day_mon(iso: str) -> str:
+    """'2026-12-18' -> '18 Dec' (lists and cards: no year)."""
+    d = date.fromisoformat(iso)
+    return f"{d.day} {d:%b}"
+
+
+def day_long(iso: str) -> str:
+    """'2026-12-20' -> 'Sunday, 20 December' (on-page text: the year is only in
+    month headings and in titles and descriptions for search engines)."""
+    d = date.fromisoformat(iso)
+    return f"{d:%A}, {d.day} {d:%B}"
 
 
 def short_date(iso: str) -> str:
@@ -139,6 +153,27 @@ def score(numbers: list, tiers: list) -> dict:
     return {"matched": matched, "count": len(matched)}
 
 
+def next_draws(latest_guess, today: str, text: dict) -> dict:
+    """The lottery of each of the next 8 days (only where saved results make it
+    certain, by the same rule the guess job uses), and the countdown card's
+    "Next: Bhagyathara, Monday" line as built. site.js re-picks the day in the
+    browser, since the page can be older than the clock."""
+    results = predict.load_results(RESULTS_DIR)
+    start = date.fromisoformat(max(latest_guess or today, today))
+    days = {}
+    for i in range(0, 9):
+        day = date.fromisoformat(today) + timedelta(days=i)
+        try:
+            days[day.isoformat()] = lottery_display(predict.tomorrows_lottery(day, results))
+        except predict.CantTell:
+            pass
+    target = start + timedelta(days=1)
+    name = days.get(target.isoformat())
+    label = (text["guess_next"].replace("{lottery}", name) if name
+             else text["guess_next_day"]).replace("{weekday}", f"{target:%A}")
+    return {"days": days, "label": label}
+
+
 def load_predictions(draws: list, today: str) -> list:
     """Predictions from the last PREDICTIONS_DAYS days (and upcoming), newest first,
     each with its state: scored / pending / no_draw / not_available / other_draw."""
@@ -185,7 +220,7 @@ class Site:
             lstrip_blocks=True,
         )
         self.env.filters.update(rupees=rupees, long_date=long_date, short_date=short_date,
-                                day_month=day_month, tier_label=self.tier_label)
+                                day_month=day_month, day_mon=day_mon, day_long=day_long, tier_label=self.tier_label)
         self.env.globals.update(
             site=settings["site"], ads=settings["ads"], images=settings["images"],
             noindex=settings["seo"]["noindex"],
@@ -332,10 +367,14 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
     if settings["predictions"]["enabled"]:
         site.env.globals["latest_guess"] = max(
             (f.name[:10] for f in PREDICTIONS_DIR.glob("*.json")), default=None)
+        site.env.globals["next_draws"] = next_draws(
+            site.env.globals["latest_guess"], today, text)
+        # Always show a full set of numbers on top: the upcoming guess, or else the
+        # newest one (with its matches) until the next numbers arrive.
         pending = [p for p in predictions if p["state"] == "pending"]
-        upcoming = pending[0] if pending else None
+        featured = pending[0] if pending else (predictions[0] if predictions else None)
         site.render("guessing.html", "/guessing/", lastmod=today,
-                    upcoming=upcoming, past=[p for p in predictions if p is not upcoming])
+                    featured=featured, past=[p for p in predictions if p is not featured])
         for p in predictions:
             site.render("guess.html", f"/guessing/{p['draw_date']}/", lastmod=p["draw_date"], p=p)
 

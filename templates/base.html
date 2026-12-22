@@ -8,7 +8,7 @@
 <meta name="description" content="{% block description %}{% endblock %}">
 {% if noindex %}<meta name="robots" content="noindex">
 {% endif %}<link rel="canonical" href="{{ canonical }}">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="{{ site.name }}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{ canonical }}">
@@ -23,7 +23,7 @@
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">K</span>{{ site.name }}</a>
+  <a class="brand" href="/">{{ site.name }}</a>
   <nav aria-label="Main">
     <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>{{ t.nav_latest }}</a>
     <a href="/archive/"{% if path == "/archive/" %} aria-current="page"{% endif %}>{{ t.nav_archive }}</a>
@@ -35,13 +35,8 @@
 {% block main %}{% endblock %}
 </main>
 {{ m.ad("end") }}
-{% block site_disclaimer %}
-<aside class="disclaimer" aria-label="{{ t.disclaimer_title }}"><div class="disclaimer-in">
-  <strong>{{ t.disclaimer_title }}:</strong> {{ t.disclaimer }}
-  <a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.official_source }}</a>
-</div></aside>
-{% endblock %}
 <footer>
+  <p class="footer-note">{{ t.footer_note_before }}<a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.footer_note_link }}</a>.</p>
   <nav aria-label="Site">
     <a href="/about/">{{ t.footer_about }}</a>
     <a href="/contact/">{{ t.footer_contact }}</a>

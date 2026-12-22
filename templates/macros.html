@@ -23,7 +23,7 @@
 {% macro strip(draws, current) %}
 <nav class="strip" aria-label="Latest draws">
   {% for d in draws %}
-  <a href="/result/{{ d.date }}/" data-date="{{ d.date }}"{% if d.date == current %} aria-current="page"{% endif %}>{{ d.date | day_month }}</a>
+  <a href="/result/{{ d.date }}/" data-date="{{ d.date }}"{% if d.date == current %} aria-current="page"{% endif %}><span class="sd">{{ d.date | day_mon }}</span><span class="sl">{{ d.lottery }}</span><span class="sf">{{ d.first_prize }}</span></a>
   {% endfor %}
 </nav>
 {% endmacro %}
@@ -43,7 +43,7 @@
 {% endmacro %}
 
 {% macro tier_block(tier, tier_label, t) %}
-<section class="tier{% if tier.tier == '1st' %} tier-first{% endif %}">
+<section class="tier{% if tier.tier == '1st' %} tier-first{% elif tier.tier == 'Cons' %} tier-cons{% endif %}">
   <h3><span>{{ tier_label(tier.tier) }} {{ t.prize }}</span>{% if tier.amount %} <span class="amount">{{ tier.amount | rupees }}</span>{% endif %}</h3>
   {% if tier.tickets %}
   <ul class="tickets">
@@ -61,8 +61,24 @@
 </section>
 {% endmacro %}
 
+{# Summary card: the lottery image (or its placeholder), the title, the 1st prize large
+   and the consolation prizes. The other tiers follow in their own cards. #}
+{% macro result_hero(draw, t, tier_label, is_home) %}
+<section class="hero">
+  {{ lottery_image(draw.image, draw.lottery) }}
+  <div class="hero-body">
+    {% if is_home %}<p class="eyebrow">{{ t.latest_heading }}</p>{% endif %}
+    <h1>{{ draw.lottery }} {{ draw.code }} Result</h1>
+    <p class="meta">{{ t.draw_held_on }} <time datetime="{{ draw.date }}">{{ draw.date | day_long }}</time>, 3:00 PM</p>
+    {% for tier in draw.tiers if tier.tier in ("1st", "Cons") %}{{ tier_block(tier, tier_label, t) }}{% endfor %}
+    <p class="hero-links"><a href="/lottery/{{ draw.slug }}/">{{ t.all_draws_of }} {{ draw.lottery }}</a>{% if draw.has_prediction %}
+      <a href="/guessing/{{ draw.date }}/">{{ t.guess_link }}</a>{% endif %}</p>
+  </div>
+</section>
+{% endmacro %}
+
 {% macro draw_row(d, t) %}
-<li><a href="/result/{{ d.date }}/"><span class="d">{{ d.date | short_date }}</span> <span class="n">{{ d.lottery }} {{ d.code }}</span></a> <span class="fp">{{ t.first_prize }}: {{ d.first_prize }}</span></li>
+<li><a href="/result/{{ d.date }}/"><span class="d">{{ d.date | day_mon }}</span><span class="n">{{ d.lottery }} {{ d.code }}</span><span class="fp">{{ d.first_prize }}</span></a></li>
 {% endmacro %}
 
 {% macro site_text(text) %}
@@ -75,10 +91,13 @@
 {% endmacro %}
 
 {# Countdown to the next 5:30 PM IST release, worked out in the browser (site.js). #}
-{% macro countdown(t, latest_guess, release) %}
-<div class="countdown" data-latest="{{ latest_guess or '' }}" data-release="{{ release }}" aria-live="polite">
-  <span class="cd-label">{{ t.guess_next_in }}</span>
-  <strong class="cd-time">{{ release }} IST</strong>
+{% macro countdown(t, latest_guess, release, next_draws) %}
+{# data-next: the lottery of each coming day, worked out from saved results at build time;
+   site.js picks the day the countdown is counting to. #}
+<div class="countdown" data-latest="{{ latest_guess or '' }}" data-release="{{ release }}" data-next="{{ next_draws.days | tojson | forceescape }}" aria-live="polite">
+  <p class="cd-next">{{ next_draws.label }}</p>
+  <p class="cd-row"><span class="cd-label">{{ t.guess_next_in }}</span>
+  <strong class="cd-time">{{ release }} IST</strong></p>
 </div>
 {% endmacro %}
 
