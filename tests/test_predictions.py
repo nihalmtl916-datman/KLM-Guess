@@ -221,7 +221,7 @@ def test_no_draw_marker_only_when_list_shows_a_later_draw(tmp_path, monkeypatch)
 
 
 def test_footer_note_replaces_long_disclaimer(pred_site):
-    for page in ["index.html", "archive/index.html", "guessing/today/index.html"]:
+    for page in ["index.html", "archive/index.html"]:
         html = (pred_site / page).read_text()
         assert "Information only. Not affiliated with the Government of Kerala. " \
                "Verify results with the" in html

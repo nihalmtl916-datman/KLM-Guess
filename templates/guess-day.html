@@ -20,4 +20,6 @@
 {{ m.guess_disclaimer(t) }}
 <script type="application/json" id="guess-data">{{ guess_data | tojson }}</script>
 {% endblock %}
+{# guessing pages: only the guessing disclaimer, no site-wide footer line #}
+{% block footer_note %}{% endblock %}
 {% block scripts %}{{ m.site_text(search_text) }}<script src="/static/js/guessday.js" defer></script><script src="/static/js/site.js" defer></script>{% endblock %}

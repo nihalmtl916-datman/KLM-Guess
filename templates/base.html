@@ -36,7 +36,7 @@
 </main>
 {{ m.ad("end") }}
 <footer>
-  <p class="footer-note">{{ t.footer_note_before }}<a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.footer_note_link }}</a>.</p>
+  {% block footer_note %}<p class="footer-note">{{ t.footer_note_before }}<a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.footer_note_link }}</a>.</p>{% endblock %}
   <nav aria-label="Site">
     <a href="/about/">{{ t.footer_about }}</a>
     <a href="/contact/">{{ t.footer_contact }}</a>

@@ -143,6 +143,13 @@ def test_today_page_before_the_result(noon):
     # nothing else: no countdown, no saved-at line, no scores, no matching rule
     for gone in ("countdown", "Saved at", "matched", "How matches are counted", "Past guesses"):
         assert gone not in html, gone
+    # only the guessing disclaimer: no site-wide footer line, footer links kept
+    visible = re.sub(r"<script.*?</script>", "", html, flags=re.S)
+    assert visible.count("Not affiliated with the Government of Kerala") == 1
+    assert 'class="footer-note"' not in html
+    footer = html.split("<footer>")[1]
+    for link in ("/about/", "/contact/", "/privacy/", "/terms/"):
+        assert f'href="{link}"' in footer
 
 
 def test_tomorrow_page_and_tabs(noon):
