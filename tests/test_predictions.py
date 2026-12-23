@@ -187,48 +187,6 @@ def pred_site(tmp_path_factory):
     return out
 
 
-def test_guessing_page(pred_site):
-    html = (pred_site / "guessing" / "index.html").read_text()
-    main = html.split("<main>")[1].split("</main>")[0]
-    assert "Random numbers for fun. Not predictions, and no guarantee of winning. " \
-           "Not affiliated with the Government of Kerala." in main
-    assert 'class="countdown" data-latest="2026-12-20" data-release="17:30"' in main
-    upcoming = main.split("Past guesses")[0]
-    assert "Samrudhi" in upcoming and "Saved at 9:00 PM IST, before the draw" in upcoming
-    assert re.search(r'<span class="gp-date">16 Dec</span><span class="gp-lot">Dhanalekshmi</span>'
-                     r'<span class="gp-score hit">\s*1 of 30 matched', main)
-    assert "Not scored: Sthree" in main
-    assert "<details" in main and "How matches are counted" in main
-    assert "/guessing/2026-10-02/" not in main                # last 30 days only
-    # less wording: no intro, no long site disclaimer, no "prediction" in what users read
-    assert 'class="disclaimer"' not in html
-    assert "predict" not in re.sub(r"<[^>]+>", " ", main).lower().replace("not predictions", "")
-
-
-def test_guess_page_highlights_matches(pred_site):
-    html = (pred_site / "guessing" / "2026-12-16" / "index.html").read_text()
-    hit = re.search(r'<li class="hit"><span>4011</span><small>([^<]+)</small>', html)
-    assert hit and hit[1].startswith("1st, Consolation")
-    nums = re.findall(r"<span>(\d{4})</span>", html)
-    assert nums == sorted(nums) and len(nums) == 30        # shown smallest first
-    assert 'href="https://github.com/o/r/actions/runs/1"' in html
-    assert "1 of 30 matched" in html and 'class="countdown"' in html
-    assert not (pred_site / "guessing" / "2026-10-02").exists()
-    assert not (pred_site / "predictions").exists()          # old address gone
-
-
-def test_result_page_links_to_guess(pred_site):
-    assert 'href="/guessing/2026-12-16/"' in (pred_site / "result" / "2026-12-16" / "index.html").read_text()
-    main = (pred_site / "result" / "2026-12-17" / "index.html").read_text().split("<main>")[1].split("</main>")[0]
-    assert "/guessing/" not in main
-
-
-def test_guessing_in_sitemap(pred_site):
-    sm = (pred_site / "sitemap.xml").read_text()
-    assert "/guessing/</loc>" in sm and "/guessing/2026-12-16/</loc>" in sm
-    assert "/predictions/" not in sm
-
-
 def test_not_available_and_no_draw(tmp_path, monkeypatch):
     pdir, ndir = tmp_path / "p", tmp_path / "n"
     nums = [f"{i:04d}" for i in range(30)]
@@ -262,35 +220,8 @@ def test_no_draw_marker_only_when_list_shows_a_later_draw(tmp_path, monkeypatch)
     assert daily.mark_no_draws(rows_no_later, "2026-10-10", now) == []
 
 
-def test_countdown_names_the_next_draw(pred_site):
-    html = (pred_site / "guessing" / "index.html").read_text()
-    # newest guess is for Sun 20 Dec, so the next numbers are for Monday 21 Dec
-    assert '<p class="cd-next">Next: Bhagyathara, Monday</p>' in html
-    days = json.loads(re.search(r'data-next="([^"]*)"', html)[1].replace("&#34;", '"'))
-    assert days["2026-12-21"] == "Bhagyathara"
-
-
-def test_last_guess_stays_on_top_until_new_numbers(tmp_path):
-    pdir, ndir = tmp_path / "predictions", tmp_path / "no_draw"
-    nums = ["4011"] + [f"{i:04d}" for i in range(9000, 9029)]
-    write_pred(pdir, "2026-12-16", "DHANALEKSHMI", nums)   # scored, nothing upcoming
-    write_pred(pdir, "2026-12-11", "SUVARNA KERALAM", nums)
-    ndir.mkdir()
-    mp = pytest.MonkeyPatch()
-    mp.setattr(build_site, "PREDICTIONS_DIR", pdir)
-    mp.setattr(build_site, "NO_DRAW_DIR", ndir)
-    build_site.build(out=tmp_path / "site", show_ads=False, noindex=False, today="2026-12-17")
-    mp.undo()
-    main = (tmp_path / "site" / "guessing" / "index.html").read_text().split("<main>")[1]
-    card = main.split('<section class="guess-card">')[1].split("</section>")[0]
-    assert "Dhanalekshmi" in card and '<li class="hit"><span>4011</span>' in card
-    assert len(re.findall(r"<li[^>]*><span>\d{4}</span>", card)) == 30
-    past = main.split("Past guesses")[1]
-    assert "/guessing/2026-12-11/" in past and "/guessing/2026-12-16/" not in past
-
-
 def test_footer_note_replaces_long_disclaimer(pred_site):
-    for page in ["index.html", "archive/index.html", "guessing/index.html"]:
+    for page in ["index.html", "archive/index.html", "guessing/today/index.html"]:
         html = (pred_site / page).read_text()
         assert "Information only. Not affiliated with the Government of Kerala. " \
                "Verify results with the" in html

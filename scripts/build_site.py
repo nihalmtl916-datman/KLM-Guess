@@ -21,7 +21,6 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import predict  # noqa: E402  (same folder)
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -168,27 +167,6 @@ def score(numbers: list, tiers: list) -> dict:
     return {"matched": matched, "count": len(matched)}
 
 
-def next_draws(latest_guess, today: str, text: dict) -> dict:
-    """The lottery of each of the next 8 days (only where saved results make it
-    certain, by the same rule the guess job uses), and the countdown card's
-    "Next: Bhagyathara, Monday" line as built. site.js re-picks the day in the
-    browser, since the page can be older than the clock."""
-    results = predict.load_results(RESULTS_DIR)
-    start = date.fromisoformat(max(latest_guess or today, today))
-    days = {}
-    for i in range(0, 9):
-        day = date.fromisoformat(today) + timedelta(days=i)
-        try:
-            days[day.isoformat()] = lottery_display(predict.tomorrows_lottery(day, results))
-        except predict.CantTell:
-            pass
-    target = start + timedelta(days=1)
-    name = days.get(target.isoformat())
-    label = (text["guess_next"].replace("{lottery}", name) if name
-             else text["guess_next_day"]).replace("{weekday}", f"{target:%A}")
-    return {"days": days, "label": label}
-
-
 def load_predictions(draws: list, today: str) -> list:
     """Predictions from the last PREDICTIONS_DAYS days (and upcoming), newest first,
     each with its state: scored / pending / no_draw / not_available / other_draw."""
@@ -242,7 +220,6 @@ class Site:
             site=settings["site"], ads=settings["ads"], images=settings["images"],
             noindex=settings["seo"]["noindex"],
             predictions_enabled=settings["predictions"]["enabled"],
-            release=settings["predictions"]["release_ist"],
             accent=settings["predictions"].get("accent") or None,
             search_text=dict(
                 {k: v for k, v in text.items() if k.startswith(("search_", "check_", "strip_", "guess_"))},
@@ -293,9 +270,117 @@ def build_css(out: Path) -> None:
     src.unlink()  # the source isn't served
 
 
+# --- Guessing pages: /guessing/today/ and /guessing/tomorrow/ ---------------------
+
+GUESS_PAGES = ("today", "tomorrow")
+
+
+def hhmm(value: str) -> int:
+    h, m = value.split(":")
+    return int(h) * 60 + int(m)
+
+
+def guess_state(page: str, today: str, now_min: int, guesses: list, results: list,
+                release: str, late: str) -> dict:
+    """Same rules as guessState() in static/js/guessday.js (tests check they agree).
+    state: numbers / over (today's result is saved) / coming (before the release
+    time) / shortly (release time to `late`) / none (no guess for the draw)."""
+    day = date.fromisoformat(today)
+    target = (day if page == "today" else day + timedelta(days=1)).isoformat()
+    guess = next((g for g in guesses if g["date"] == target), None)
+    if page == "today":
+        if target in results:
+            return {"state": "over", "date": target, "guess": None}
+        return {"state": "numbers" if guess else "none", "date": target, "guess": guess}
+    if guess:
+        return {"state": "numbers", "date": target, "guess": guess}
+    if now_min < hhmm(release):
+        return {"state": "coming", "date": target, "guess": None}
+    if now_min < hhmm(late):
+        return {"state": "shortly", "date": target, "guess": None}
+    return {"state": "none", "date": target, "guess": None}
+
+
+def clock_label(value: str) -> str:
+    """'10:00' -> '10 AM', '13:30' -> '1:30 PM'."""
+    t = datetime.strptime(value, "%H:%M")
+    return t.strftime("%-I %p") if t.minute == 0 else t.strftime("%-I:%M %p")
+
+
+def guess_text(page: str, st: dict, text: dict, release: str) -> dict:
+    """Title, description, heading and button for one page state (site.js builds the
+    same from the same strings in the browser)."""
+    when = text[f"guess_{page}"]
+    g = st["guess"]
+    out = {"kicker": text["guess_kicker"].replace("{when}", when)}
+    if g:
+        out.update(
+            title=text["guess_title"].replace("{when}", when).replace("{lottery}", g["lottery"])
+            .replace("{short}", g["short"]),
+            description=text["guess_description"].replace("{when}", when.lower())
+            .replace("{count}", str(len(g["numbers"]))).replace("{lottery}", g["lottery"])
+            .replace("{long}", g["long"]),
+            name=f'{g["lottery"]}, {g["weekday"]}', button=None)
+        return out
+    message = {"over": text["guess_over"], "shortly": text["guess_shortly"],
+               "coming": text["guess_coming_at"].replace("{time}", clock_label(release)),
+               "none": text["guess_none_for_draw"]}[st["state"]]
+    other = "tomorrow" if page == "today" else "today"
+    out.update(
+        title=text["guess_title_plain"].replace("{when}", when),
+        description=text["guess_description_plain"].replace("{when}", when.lower()),
+        name=message, button={"href": f"/guessing/{other}/", "label": text[f"guess_to_{other}"]})
+    return out
+
+
+def guessing_pages(site, settings: dict, text: dict, draws: list, now: datetime) -> list:
+    """Render /guessing/today/ and /guessing/tomorrow/, and _redirects for the old
+    addresses. The saved guess files (and the scoring code) are kept, unused here."""
+    cfg = settings["predictions"]
+    today = now.date().isoformat()
+    since = (now.date() - timedelta(days=1)).isoformat()  # covers a rebuild a day late
+    guesses = []
+    for f in sorted(PREDICTIONS_DIR.glob("*.json")):
+        p = json.loads(f.read_text())
+        if p["draw_date"] < since:
+            continue
+        d = date.fromisoformat(p["draw_date"])
+        guesses.append({
+            "date": p["draw_date"], "lottery": lottery_display(p["lottery"]),
+            "weekday": f"{d:%A}", "short": f"{d:%a}, {d.day} {d:%b}",
+            "long": f"{d:%A}, {d.day} {d:%B %Y}", "numbers": sorted(p["numbers"]),
+        })
+    dates = {g["date"] for g in guesses} | {today, (now.date() + timedelta(days=1)).isoformat()}
+    results = sorted(d["date"] for d in draws if d["date"] in dates)
+    data = {"guesses": guesses, "results": results, "release": cfg["release_ist"],
+            "late": cfg["late_until_ist"], "site": settings["site"]["name"]}
+    for page in GUESS_PAGES:
+        st = guess_state(page, today, now.hour * 60 + now.minute, guesses, results,
+                         cfg["release_ist"], cfg["late_until_ist"])
+        site.render("guess-day.html", f"/guessing/{page}/", lastmod=today, page=page, st=st,
+                    words=guess_text(page, st, text, cfg["release_ist"]),
+                    guess_data=dict(data, page=page))
+    write_redirects(site.out)
+    return guesses
+
+
+def write_redirects(out: Path) -> None:
+    """Cloudflare _redirects: /guessing/ and every old per-date guess address go to
+    /guessing/today/. Only exact dates of saved guesses are listed (no wildcard), so
+    /guessing/today/ and /guessing/tomorrow/ can never be redirected (no loop)."""
+    lines = ["/guessing /guessing/today/ 301", "/guessing/ /guessing/today/ 301"]
+    for day in sorted({f.name[:10] for f in PREDICTIONS_DIR.glob("*.json")}):
+        lines += [f"/guessing/{day} /guessing/today/ 301", f"/guessing/{day}/ /guessing/today/ 301"]
+    (out / "_redirects").write_text("\n".join(lines) + "\n")
+
+
 def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
-          today: str = None) -> int:
-    today = today or datetime.now(IST).date().isoformat()
+          today: str = None, now: datetime = None) -> int:
+    # now: the India time the guessing pages are built for (tests pass it in)
+    if now is None:
+        now = (datetime.combine(date.fromisoformat(today), datetime.min.time().replace(hour=12),
+                                IST) if today else datetime.now(IST))
+    today = today or now.date().isoformat()
     settings = tomllib.loads((ROOT / "site.toml").read_text())
     if show_ads is not None:  # used by the tests
         settings["ads"]["show"] = show_ads
@@ -324,12 +409,8 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
         key=lambda x: (x["is_bumper"], x["name"]),
     )
 
-    predictions = load_predictions(draws, today) if settings["predictions"]["enabled"] else []
-    predicted = {p["draw_date"] for p in predictions}
-
     images = settings["images"]
     for d in draws:
-        d["has_prediction"] = d["date"] in predicted
         d["image"] = lottery_image(d["slug"], d["lottery"], images)
     strip = draws[:3]  # "Today / Yesterday / 16 December" links (labels set in the browser)
 
@@ -379,21 +460,12 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
         separators=(",", ":"), ensure_ascii=False))
     site.render("search.html", "/search/", lastmod=latest["date"], draws=draws)
 
-    # Guessing (internally "predictions"): the newest unscored guess on top,
-    # then the last 30 days. The countdown needs the newest guess's date.
+    # Guessing (internally "predictions"): two pages, today and tomorrow. Which
+    # guess each shows is worked out again in the browser (static/js/guessday.js),
+    # so they stay right at midnight and when a rebuild is late.
+    guesses = []
     if settings["predictions"]["enabled"]:
-        site.env.globals["latest_guess"] = max(
-            (f.name[:10] for f in PREDICTIONS_DIR.glob("*.json")), default=None)
-        site.env.globals["next_draws"] = next_draws(
-            site.env.globals["latest_guess"], today, text)
-        # Always show a full set of numbers on top: the upcoming guess, or else the
-        # newest one (with its matches) until the next numbers arrive.
-        pending = [p for p in predictions if p["state"] == "pending"]
-        featured = pending[0] if pending else (predictions[0] if predictions else None)
-        site.render("guessing.html", "/guessing/", lastmod=today,
-                    featured=featured, past=[p for p in predictions if p is not featured])
-        for p in predictions:
-            site.render("guess.html", f"/guessing/{p['draw_date']}/", lastmod=p["draw_date"], p=p)
+        guesses = guessing_pages(site, settings, text, draws, now)
 
     # Info pages
     for page in ("about", "contact", "privacy", "terms"):
@@ -410,7 +482,7 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
             f"User-agent: *\nAllow: /\n\nSitemap: {site.base}/sitemap.xml\n")
 
     print(f"Built {len(site.pages)} pages ({len(draws)} draws, {len(lotteries)} lotteries, "
-          f"{len(predictions)} guesses) "
+          f"{len(guesses)} guesses on the guessing pages) "
           f"into {out}/")
     return 0
 

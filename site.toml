@@ -33,5 +33,6 @@ share = "static/img/share.jpg" # default 1200x630 preview for pages without a lo
 # 5:30 PM IST the evening before each draw (scripts/predict.py).
 enabled = true
 per_draw = 30
-release_ist = "17:30"   # the time the countdown counts to (India time)
+release_ist = "10:00"     # tomorrow's guess is made at 10 AM India time ("Coming at 10 AM" before then)
+late_until_ist = "14:00"  # after 10 AM, "Coming shortly" until then (backup runs); then "No guess for this draw"
 accent = "#d32f2f"      # red countdown and matched numbers; "" = pure black and white

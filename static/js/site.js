@@ -24,57 +24,69 @@
     // otherwise keep the built label, e.g. "16 December"
   });
 
-  // --- Guessing countdown: "Next guess in 3h 20m" (India time) -------------------
-  // Guesses for tomorrow's draw are saved at the release time (17:30 IST). After
-  // that, until the new build shows them, it says "Numbers coming shortly" (with a
-  // cap at 20:30 IST, when the backup runs are over).
-  var COMING_UNTIL = 20 * 60 + 30;
-  function istNow() {
+  // --- Guessing: /guessing/today/ and /guessing/tomorrow/ -------------------------
+  // The page as built may be older than the clock (midnight, a late rebuild), so the
+  // guess shown is picked again here from the India date and time (guessday.js).
+  function istMinutes() {
     var parts = {};
     new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit",
-      minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date())
+      minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date())
       .forEach(function (x) { parts[x.type] = +x.value; });
-    return parts.hour * 60 + parts.minute + parts.second / 60;  // minutes since IST midnight
+    return parts.hour * 60 + parts.minute;
   }
-  function duration(mins) {
-    mins = Math.ceil(mins);
-    var h = Math.floor(mins / 60), m = mins % 60;
-    return h ? h + "h " + m + "m" : m + "m";
+  function clockLabel(hhmm) {  // "10:00" -> "10 AM", "13:30" -> "1:30 PM"
+    var p = hhmm.split(":"), h = +p[0], m = +p[1], suffix = h < 12 ? " AM" : " PM";
+    h = h % 12 || 12;
+    return (m ? h + ":" + (m < 10 ? "0" : "") + m : "" + h) + suffix;
   }
-  function tickCountdown(box) {
-    var rel = box.dataset.release.split(":"), release = +rel[0] * 60 + +rel[1];
-    var now = istNow(), date = istToday(), tomorrow = addDays(date, 1);
-    var label = box.querySelector(".cd-label"), time = box.querySelector(".cd-time");
-    var left, target = tomorrow;  // target: the draw the next numbers are for
-    if (box.dataset.latest >= tomorrow) {  // tomorrow's are out
-      left = 24 * 60 - now + release; target = addDays(date, 2);
-    } else if (now < release) left = release - now;
-    else if (now < COMING_UNTIL) left = null;
-    else { left = 24 * 60 - now + release; target = addDays(date, 2); }
-    showNext(box, target);
-    var text = left === null ? "" : duration(left);
-    box.classList.toggle("coming", left === null);
-    label.textContent = left === null ? T.guess_coming : T.guess_next_in;
-    if (time.textContent !== text) {  // subtle fade when the time changes
-      time.classList.remove("fade"); void time.offsetWidth; time.classList.add("fade");
-      time.textContent = text;
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function showGuessDay() {
+    var dataEl = document.getElementById("guess-data"), box = document.querySelector(".guess-day");
+    if (!dataEl || !box || !window.guessState) return;
+    var data = JSON.parse(dataEl.textContent), page = data.page;
+    var st = window.guessState(page, istToday(), istMinutes(), data.guesses, data.results, data);
+    if (box.dataset.state === st.state && box.dataset.date === st.date) return;
+    var when = T["guess_" + page], g = st.guess, title, desc, name, other;
+    if (g) {
+      title = T.guess_title.replace("{when}", when).replace("{lottery}", g.lottery).replace("{short}", g.short);
+      desc = T.guess_description.replace("{when}", when.toLowerCase()).replace("{count}", g.numbers.length)
+        .replace("{lottery}", g.lottery).replace("{long}", g.long);
+      name = g.lottery + ", " + g.weekday;
+    } else {
+      title = T.guess_title_plain.replace("{when}", when);
+      desc = T.guess_description_plain.replace("{when}", when.toLowerCase());
+      name = { over: T.guess_over, shortly: T.guess_shortly, none: T.guess_none_for_draw,
+               coming: T.guess_coming_at.replace("{time}", clockLabel(data.release)) }[st.state];
+      other = page === "today" ? "tomorrow" : "today";
     }
+    document.title = title + " | " + data.site;
+    var meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute("content", desc);
+    var h1 = el("h1", "guess-h1");
+    h1.appendChild(el("span", "kicker", T.guess_kicker.replace("{when}", when)));
+    h1.appendChild(document.createTextNode(" "));
+    h1.appendChild(el("span", "gd-name", name));
+    var body = [h1];
+    if (g) {
+      var ul = el("ul", "guess-nums");
+      g.numbers.forEach(function (n) { ul.appendChild(el("li", null, n)); });
+      body.push(ul);
+    } else {
+      var p = el("p"), a = el("a", "guess-btn", T["guess_to_" + other]);
+      a.href = "/guessing/" + other + "/";
+      p.appendChild(a); body.push(p);
+    }
+    box.textContent = "";
+    body.forEach(function (n) { box.appendChild(n); });
+    box.dataset.state = st.state; box.dataset.date = st.date;
   }
-  // "Next: Bhagyathara, Monday" (or just the weekday when the lottery isn't certain)
-  function showNext(box, target) {
-    var el = box.querySelector(".cd-next");
-    if (!el || !T.guess_next) return;
-    var days = JSON.parse(box.dataset.next || "{}");
-    var weekday = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" })
-      .format(new Date(target + "T00:00:00Z"));
-    var name = days[target];
-    el.textContent = (name ? T.guess_next.replace("{lottery}", name) : T.guess_next_day)
-      .replace("{weekday}", weekday);
-  }
-  document.querySelectorAll(".countdown[data-release]").forEach(function (box) {
-    tickCountdown(box);
-    setInterval(function () { tickCountdown(box); }, 20000);
-  });
+  showGuessDay();
+  setInterval(showGuessDay, 60000);  // midnight, 10 AM and 2 PM switch without a reload
 
   // --- Ticket check ------------------------------------------------------------
   var money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });

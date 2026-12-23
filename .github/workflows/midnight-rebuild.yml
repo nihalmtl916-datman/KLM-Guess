@@ -1,0 +1,82 @@
+name: Midnight rebuild
+
+# 18:35 UTC = 00:05 IST. Ask Cloudflare to rebuild the site just after midnight India
+# time, so the built /guessing/today/ and /guessing/tomorrow/ pages (what search
+# engines read) move to the new day. Visitors don't depend on it: the pages already
+# switch in the browser from the India clock. No commit is made.
+# Needs the repo secret CLOUDFLARE_DEPLOY_HOOK. Until it is saved, this run does
+# nothing except send one Telegram note (once in total, remembered in the Actions
+# cache). Once it is saved, a failed call sends a Telegram alert.
+on:
+  schedule:
+    - cron: "35 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Is a deploy hook saved?
+        id: hook
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$(printf %s "$HOOK" | tr -d '[:space:]')" ]; then
+            echo "saved=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "saved=false" >> "$GITHUB_OUTPUT"
+            echo "No deploy hook saved yet; nothing to rebuild."
+          fi
+
+      - name: Ask Cloudflare to rebuild
+        if: steps.hook.outputs.saved == 'true'
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          HOOK="$(printf %s "$HOOK" | tr -d '[:space:]')"
+          curl -sS --fail --retry 2 --retry-delay 10 -o /dev/null -X POST "$HOOK"
+
+      # The "no hook yet" note goes out once: a cache entry remembers it was sent.
+      - name: Was the missing hook already reported?
+        id: noted
+        if: steps.hook.outputs.saved == 'false'
+        uses: actions/cache/restore@v4
+        with:
+          path: .deploy-hook-missing-noted
+          key: deploy-hook-missing-noted
+          lookup-only: true
+
+      - name: Telegram note or alert
+        id: telegram
+        if: failure() || (steps.hook.outputs.saved == 'false' && steps.noted.outputs.cache-hit != 'true')
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SAVED: ${{ steps.hook.outputs.saved }}
+        run: |
+          if [ "$SAVED" = "true" ]; then  # a hook is saved, so we are here because it failed
+            TEXT="KLM-Guess: the midnight rebuild failed (the Cloudflare deploy hook call). See the Actions log."
+          elif [ "$SAVED" = "false" ]; then
+            TEXT="KLM-Guess: the midnight rebuild is off until the CLOUDFLARE_DEPLOY_HOOK secret is saved. The guessing pages still switch at midnight in the browser. (This note is sent once.)"
+          else
+            TEXT="KLM-Guess: the midnight rebuild job failed. See the Actions log."
+          fi
+          TOKEN="$(printf %s "$TOKEN" | tr -d '[:space:]')"
+          CHAT_ID="$(printf %s "$CHAT_ID" | tr -d '[:space:]')"
+          curl -sS --fail -o /dev/null "https://api.telegram.org/bot${TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=${TEXT}"
+
+      - name: Remember the note was sent
+        if: steps.hook.outputs.saved == 'false' && steps.noted.outputs.cache-hit != 'true' && steps.telegram.outcome == 'success'
+        run: date -u > .deploy-hook-missing-noted
+
+      - name: Save the reminder
+        if: steps.hook.outputs.saved == 'false' && steps.noted.outputs.cache-hit != 'true' && steps.telegram.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .deploy-hook-missing-noted
+          key: deploy-hook-missing-noted

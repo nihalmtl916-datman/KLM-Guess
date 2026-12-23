@@ -28,7 +28,7 @@
     <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>{{ t.nav_latest }}</a>
     <a href="/archive/"{% if path == "/archive/" %} aria-current="page"{% endif %}>{{ t.nav_archive }}</a>
     <a href="/search/"{% if path == "/search/" %} aria-current="page"{% endif %}>{{ t.nav_search }}</a>
-    {% if predictions_enabled %}<a href="/guessing/"{% if path.startswith("/guessing/") %} aria-current="page"{% endif %}>{{ t.nav_guessing }}</a>{% endif %}
+    {% if predictions_enabled %}<a href="/guessing/today/"{% if path.startswith("/guessing/") %} aria-current="page"{% endif %}>{{ t.nav_guessing }}</a>{% endif %}
   </nav>
 </div></header>
 <main>

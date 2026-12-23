@@ -4,7 +4,7 @@
    Theme: Apple-style, high contrast. Colours: black, white and one light grey
    (#f5f5f7) for cards. Shadows are black at low strength. The single red
    accent is not in this file: it comes from site.toml as --accent and is used
-   only for the guessing countdown and matched numbers. No gradients. */
+   only where site.toml sets it. No gradients. */
 @import "tailwindcss";
 @source "../../templates";
 @source "../js";
@@ -44,8 +44,8 @@
   .top nav a[aria-current="page"] { @apply bg-ink text-paper; }
 
   /* Shared card look */
-  .hero, .tier, .ticket-check, .guess-card, .countdown, .strip a, .guess-past a,
-  .draw-list, .guess-rule, .disclaimer-full, .pager a, .chips li {
+  .hero, .tier, .ticket-check, .guess-day, .strip a,
+  .draw-list, .disclaimer-full, .pager a, .chips li {
     @apply bg-card shadow-soft;
   }
 
@@ -141,37 +141,19 @@
   .pager { @apply my-6 flex flex-col gap-2 sm:flex-row sm:justify-between; }
   .pager a { @apply flex min-h-13 items-center rounded-full px-5 font-semibold no-underline; }
 
-  /* Guessing. --accent is black unless site.toml sets [predictions] accent
-     (then it colours only the countdown and the matched numbers). */
-  .guess-h1 { @apply mt-6; }
-  .guess-disclaimer { @apply my-3 text-[15px]; }
-  .countdown { @apply my-5 rounded-[28px] p-6; }
-  .cd-next { @apply m-0 text-[15px] font-semibold; }
-  .cd-row { @apply m-0 mt-1 flex flex-wrap items-baseline justify-between gap-x-3; }
-  .cd-label { @apply text-[1.25rem] font-bold tracking-[-0.01em]; }
-  .cd-time { @apply text-5xl leading-tight font-bold tracking-[-0.03em] tabular-nums; color: var(--accent, #000); }
-  .cd-time.fade { animation: cd-fade .5s ease-out; }
-  .countdown.coming .cd-label { @apply text-[1.75rem] leading-tight; color: var(--accent, #000); }
-  .guess-card { @apply my-5 rounded-[28px] p-5 sm:p-7; }
-  .guess-card h2 { @apply mt-0 mb-1 text-[1.25rem]; }
-  .guess-card h2 a { @apply no-underline hover:underline; }
-  .guess-status { @apply m-0 mb-4 font-semibold; }
-  .guess-status.hit { color: var(--accent, #000); }
+  /* Guessing: /guessing/today/ and /guessing/tomorrow/ */
+  .guess-tabs { @apply mt-2 inline-flex gap-1 rounded-full bg-card p-1; }
+  .guess-tabs a { @apply flex min-h-10 items-center rounded-full px-5 text-[15px] font-semibold no-underline; }
+  .guess-tabs a[aria-current="page"] { @apply bg-ink text-paper; }
+  .guess-day { @apply my-5 rounded-[28px] p-5 sm:p-7; }
+  .guess-h1 { @apply m-0 mb-5 text-[1.75rem] sm:text-4xl; }
+  .guess-h1 .kicker { @apply mb-1 block text-[13px] leading-snug font-semibold tracking-[.08em] uppercase; }
+  .guess-h1 .gd-name { @apply block; }
   .guess-nums { @apply m-0 grid list-none grid-cols-4 gap-2 p-0 sm:grid-cols-6; }
-  .guess-nums li { @apply flex min-h-14 flex-col items-center justify-center rounded-2xl bg-paper py-2 text-center; }
-  .guess-nums span { @apply text-lg font-bold tabular-nums; }
-  .guess-nums .hit { @apply text-paper; background: var(--accent, #000); }
-  .guess-nums small { @apply px-1 text-[11px] leading-tight font-semibold break-words; }
-  .guess-saved { @apply mt-4 mb-0 text-[15px]; }
-  .guess-past { @apply m-0 grid list-none grid-cols-2 gap-2.5 p-0 sm:grid-cols-3; }
-  .guess-past a { @apply flex h-full min-h-28 flex-col rounded-[22px] px-4 py-3.5 no-underline active:scale-[.98]; }
-  .gp-date { @apply font-bold tabular-nums; }
-  .gp-lot { @apply text-[15px]; }
-  .gp-score { @apply mt-auto pt-2 text-[15px] leading-snug font-semibold; }
-  .gp-score.hit { color: var(--accent, #000); }
-  .guess-rule { @apply mt-8 rounded-[22px]; }
-  .guess-rule summary { @apply flex min-h-13 cursor-pointer items-center px-5 font-semibold; }
-  .guess-rule p { @apply m-0 px-5 pb-5 text-[15px]; }
+  .guess-nums li { @apply flex min-h-14 items-center justify-center rounded-2xl bg-paper text-lg font-bold tabular-nums; }
+  .guess-day p { @apply m-0; }
+  .guess-btn { @apply inline-flex min-h-13 items-center rounded-full bg-ink px-6 text-[17px] font-semibold text-paper no-underline active:scale-[.97]; }
+  .guess-disclaimer { @apply my-3 text-[15px]; }
 
   /* Ad slots, disclaimer, footer */
   .ad-slot { @apply my-5 block min-h-[250px] rounded-[22px] border border-dashed border-ink; }
@@ -184,5 +166,3 @@
   footer nav a { @apply inline-flex min-h-11 items-center; }
 }
 
-@keyframes cd-fade { from { opacity: .25; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .cd-time.fade { animation: none; } }
