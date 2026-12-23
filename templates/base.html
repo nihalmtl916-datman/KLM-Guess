@@ -28,7 +28,7 @@
     <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>{{ t.nav_latest }}</a>
     <a href="/archive/"{% if path == "/archive/" %} aria-current="page"{% endif %}>{{ t.nav_archive }}</a>
     <a href="/search/"{% if path == "/search/" %} aria-current="page"{% endif %}>{{ t.nav_search }}</a>
-    {% if predictions_enabled %}<a href="/guessing/"{% if path.startswith("/guessing/") %} aria-current="page"{% endif %}>{{ t.nav_guessing }}</a>{% endif %}
+    {% if predictions_enabled %}<a href="/guessing/today/"{% if path.startswith("/guessing/") %} aria-current="page"{% endif %}>{{ t.nav_guessing }}</a>{% endif %}
   </nav>
 </div></header>
 <main>
@@ -36,7 +36,7 @@
 </main>
 {{ m.ad("end") }}
 <footer>
-  <p class="footer-note">{{ t.footer_note_before }}<a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.footer_note_link }}</a>.</p>
+  {% block footer_note %}<p class="footer-note">{{ t.footer_note_before }}<a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.footer_note_link }}</a>.</p>{% endblock %}
   <nav aria-label="Site">
     <a href="/about/">{{ t.footer_about }}</a>
     <a href="/contact/">{{ t.footer_contact }}</a>

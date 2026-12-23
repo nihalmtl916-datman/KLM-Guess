@@ -81,8 +81,7 @@
     <h1>{{ draw.lottery }} {{ draw.code }} Result</h1>
     <p class="meta"><time datetime="{{ draw.date }}">{{ draw.date | day_long_year }}</time> <span class="nw">· 3:00 PM</span></p>
     {% for tier in draw.tiers if tier.tier in ("1st", "Cons") %}{{ tier_block(tier, tier_label, t) }}{% endfor %}
-    <p class="hero-links"><a href="/lottery/{{ draw.slug }}/">{{ t.all_draws_of }} {{ draw.lottery }}</a>{% if draw.has_prediction %}
-      <a href="/guessing/{{ draw.date }}/">{{ t.guess_link }}</a>{% endif %}</p>
+    <p class="hero-links"><a href="/lottery/{{ draw.slug }}/">{{ t.all_draws_of }} {{ draw.lottery }}</a></p>
   </div>
 </section>
 {% endmacro %}
@@ -98,38 +97,4 @@
 {# --- Guessing (internally: predictions) --- #}
 {% macro guess_disclaimer(t) %}
 <p class="guess-disclaimer" role="note">{{ t.guess_disclaimer }}</p>
-{% endmacro %}
-
-{# Countdown to the next 5:30 PM IST release, worked out in the browser (site.js). #}
-{% macro countdown(t, latest_guess, release, next_draws) %}
-{# data-next: the lottery of each coming day, worked out from saved results at build time;
-   site.js picks the day the countdown is counting to. #}
-<div class="countdown" data-latest="{{ latest_guess or '' }}" data-release="{{ release }}" data-next="{{ next_draws.days | tojson | forceescape }}" aria-live="polite">
-  <p class="cd-next">{{ next_draws.label }}</p>
-  <p class="cd-row"><span class="cd-label">{{ t.guess_next_in }}</span>
-  <strong class="cd-time">{{ release }} IST</strong></p>
-</div>
-{% endmacro %}
-
-{% macro guess_status(p, t) %}
-{% if p.state == "scored" %}{{ t.guess_score | replace("{count}", p.score.count) | replace("{total}", p.count) }}
-{% elif p.state == "pending" %}{{ t.guess_pending }}
-{% elif p.state == "no_draw" %}{{ t.guess_no_draw }}
-{% elif p.state == "other_draw" %}{{ t.guess_other_draw | replace("{lottery}", p.draw.lottery ~ " " ~ p.draw.code) }}
-{% else %}{{ t.guess_not_available }}{% endif %}
-{% endmacro %}
-
-{# The 30 numbers, smallest first; matched ones marked with their prizes. #}
-{% macro guess_numbers(p, t) %}
-{% set matched = p.score.matched if p.score else {} %}
-<ul class="guess-nums">
-  {% for n in p.sorted %}
-  <li{% if n in matched %} class="hit"{% endif %}><span>{{ n }}</span>{% if n in matched %}<small>{{ matched[n] | map("tier_label") | join(", ") }}</small>{% endif %}</li>
-  {% endfor %}
-</ul>
-<p class="guess-saved">{% if p.run_url %}<a href="{{ p.run_url }}" rel="nofollow noopener">{% endif %}{{ t.guess_saved | replace("{time}", p.generated_ist.strftime("%-I:%M %p")) }}{% if p.run_url %}</a>{% endif %}</p>
-{% endmacro %}
-
-{% macro guess_rule(t) %}
-<details class="guess-rule"><summary>{{ t.guess_rule_title }}</summary><p>{{ t.guess_rule }}</p></details>
 {% endmacro %}

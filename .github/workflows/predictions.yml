@@ -1,16 +1,16 @@
 name: Predictions
 
-# Shown on the site as "Guessing". 12:00 UTC = 5:30 PM IST: make tomorrow's random
-# numbers and commit them. 13:00 and 14:30 UTC (6:30 and 8:00 PM IST) are backups in
+# Shown on the site as "Guessing". 04:30 UTC = 10 AM IST: make tomorrow's random
+# numbers and commit them. 05:30 and 07:30 UTC (11 AM and 1 PM IST) are backups in
 # case GitHub skips or delays a run; they do nothing if the numbers are already saved.
 # The commit (and this run's log) shows they were made before the draw.
 # Manual run: type the lottery name (and the date if not tomorrow) for a day the
 # scheduled run skipped because it couldn't tell which lottery is drawn.
 on:
   schedule:
-    - cron: "0 12 * * *"
-    - cron: "0 13 * * *"
-    - cron: "30 14 * * *"
+    - cron: "30 4 * * *"
+    - cron: "30 5 * * *"
+    - cron: "30 7 * * *"
   workflow_dispatch:
     inputs:
       lottery:
@@ -76,9 +76,9 @@ jobs:
           HOOK="$(printf %s "$HOOK" | tr -d '[:space:]')"
           if [ -n "$HOOK" ]; then curl -sS --fail -o /dev/null -X POST "$HOOK"; else echo "No deploy hook saved; skipping."; fi
 
-      # "Can't tell" alerts come from the 5:30 PM and 8 PM runs only (not twice more).
+      # "Can't tell" alerts come from the 10 AM and 1 PM runs only (not three times).
       - name: Telegram alert
-        if: failure() || (steps.gen.outputs.alert == 'true' && github.event.schedule != '0 13 * * *')
+        if: failure() || (steps.gen.outputs.alert == 'true' && github.event.schedule != '30 5 * * *')
         env:
           TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

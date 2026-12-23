@@ -1,7 +1,7 @@
-"""Make the evening's predictions (shown on the site as "Guessing"): N random
+"""Make tomorrow's predictions (shown on the site as "Guessing"): N random
 four-digit numbers for tomorrow's draw.
 
-    python scripts/predict.py                         # scheduled run, ~5:30 PM IST
+    python scripts/predict.py                         # scheduled run, ~10 AM IST
     python scripts/predict.py --lottery "SAMRUDHI"    # manual run: you name the lottery
     python scripts/predict.py --lottery "..." --date 2026-12-20
 

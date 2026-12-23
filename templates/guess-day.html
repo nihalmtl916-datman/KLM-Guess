@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{# /guessing/today/ and /guessing/tomorrow/. Built for the moment of the build;
+   site.js re-picks the guess from the India clock (static/js/guessday.js). #}
+{% block title %}{{ words.title }} | {{ site.name }}{% endblock %}
+{% block description %}{{ words.description }}{% endblock %}
+{% block main %}
+<nav class="guess-tabs" aria-label="{{ t.nav_guessing }}">
+  {% for name in ["today", "tomorrow"] %}<a href="/guessing/{{ name }}/"{% if name == page %} aria-current="page"{% endif %}>{{ t["guess_" ~ name] }}</a>{% endfor %}
+</nav>
+<div class="guess-day" data-state="{{ st.state }}" data-date="{{ st.date }}">
+  <h1 class="guess-h1"><span class="kicker">{{ words.kicker }}</span> <span class="gd-name">{{ words.name }}</span></h1>
+  {% if st.guess %}
+  <ul class="guess-nums">
+    {% for n in st.guess.numbers %}<li>{{ n }}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p><a class="guess-btn" href="{{ words.button.href }}">{{ words.button.label }}</a></p>
+  {% endif %}
+</div>
+{{ m.guess_disclaimer(t) }}
+<script type="application/json" id="guess-data">{{ guess_data | tojson }}</script>
+{% endblock %}
+{# guessing pages: only the guessing disclaimer, no site-wide footer line #}
+{% block footer_note %}{% endblock %}
+{% block scripts %}{{ m.site_text(search_text) }}<script src="/static/js/guessday.js" defer></script><script src="/static/js/site.js" defer></script>{% endblock %}
