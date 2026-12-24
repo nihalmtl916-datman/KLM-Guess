@@ -78,7 +78,7 @@
       body.push(ul);
     } else {
       var p = el("p"), a = el("a", "guess-btn", T["guess_to_" + other]);
-      a.href = "/guessing/" + other + "/";
+      a.href = (data.lp || "") + "/guessing/" + other + "/";
       p.appendChild(a); body.push(p);
     }
     box.textContent = "";

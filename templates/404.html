@@ -4,5 +4,5 @@
 {% block main %}
 <h1>Page not found</h1>
 <p>There is no page at this address. There may have been no draw on that date.</p>
-<p><a href="/">{{ t.nav_latest }}</a> · <a href="/archive/">{{ t.nav_archive }}</a> · <a href="/search/">{{ t.nav_search }}</a></p>
+<p><a href="{{ lp }}/">{{ t.nav_latest }}</a> · <a href="{{ lp }}/archive/">{{ t.nav_archive }}</a> · <a href="{{ lp }}/search/">{{ t.nav_search }}</a></p>
 {% endblock %}

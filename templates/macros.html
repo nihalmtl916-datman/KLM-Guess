@@ -23,7 +23,7 @@
 {% macro strip(draws, current) %}
 <nav class="strip" aria-label="Latest draws">
   {% for d in draws %}
-  <a href="/result/{{ d.date }}/" data-date="{{ d.date }}"{% if d.date == current %} aria-current="page"{% endif %}><span class="sd">{{ d.date | day_mon }}</span><span class="sl">{{ d.short_name }}</span><span class="sf">{{ d.first_prize }}</span></a>
+  <a href="{{ lp }}/result/{{ d.date }}/" data-date="{{ d.date }}"{% if d.date == current %} aria-current="page"{% endif %}><span class="sd">{{ d.date | day_mon }}</span><span class="sl">{{ d.short_name }}</span><span class="sf">{{ d.first_prize }}</span></a>
   {% endfor %}
 </nav>
 {% endmacro %}
@@ -81,13 +81,13 @@
     <h1>{{ draw.lottery }} {{ draw.code }} Result</h1>
     <p class="meta"><time datetime="{{ draw.date }}">{{ draw.date | day_long_year }}</time> <span class="nw">· 3:00 PM</span></p>
     {% for tier in draw.tiers if tier.tier in ("1st", "Cons") %}{{ tier_block(tier, tier_label, t) }}{% endfor %}
-    <p class="hero-links"><a href="/lottery/{{ draw.slug }}/">{{ t.all_draws_of }} {{ draw.lottery }}</a></p>
+    <p class="hero-links"><a href="{{ lp }}/lottery/{{ draw.slug }}/">{{ t.all_draws_of }} {{ draw.lottery }}</a></p>
   </div>
 </section>
 {% endmacro %}
 
 {% macro draw_row(d, t) %}
-<li><a href="/result/{{ d.date }}/"><span class="d">{{ d.date | day_mon }}</span><span class="n">{{ d.lottery }} {{ d.code }}</span><span class="fp">{{ d.first_prize }}</span></a></li>
+<li><a href="{{ lp }}/result/{{ d.date }}/"><span class="d">{{ d.date | day_mon }}</span><span class="n">{{ d.lottery }} {{ d.code }}</span><span class="fp">{{ d.first_prize }}</span></a></li>
 {% endmacro %}
 
 {% macro site_text(text) %}
