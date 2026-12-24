@@ -190,3 +190,65 @@ def test_malayalam_guessing_redirects(site):
     sources = {r[0] for r in rules}
     for page in ("/ml/guessing/today/", "/ml/guessing/tomorrow/", "/ml/guessing/today"):
         assert page not in sources
+
+
+# --- Every Malayalam character and combination is in the font -------------------------
+
+FONT = ROOT / "static" / "fonts" / "noto-sans-malayalam-400.woff2"
+MALAYALAM_RUN = re.compile("[\u0d00-\u0d7f\u200c\u200d]+")
+
+
+def ml_strings():
+    """All Malayalam text the site can show: every ml.toml value, plus the switch label."""
+    out = ["മലയാളം"]
+    for value in ML.values():
+        out += value if isinstance(value, list) else [value]
+    return out
+
+
+def shape(text):
+    """Glyph ids HarfBuzz picks for text with the site's font (0 = missing glyph)."""
+    import io
+    import uharfbuzz as hb
+    from fontTools.ttLib import TTFont
+    font = TTFont(FONT)
+    font.flavor = None  # HarfBuzz here reads plain OpenType
+    raw = io.BytesIO()
+    font.save(raw)
+    hbfont = hb.Font(hb.Face(raw.getvalue()))
+    buf = hb.Buffer()
+    buf.add_str(text)
+    buf.guess_segment_properties()
+    hb.shape(hbfont, buf, {})
+    return [g.codepoint for g in buf.glyph_infos]
+
+
+def test_font_has_every_malayalam_character_used():
+    from fontTools.ttLib import TTFont
+    cmap = TTFont(FONT).getBestCmap()
+    used = {ch for s in ml_strings() for run in MALAYALAM_RUN.findall(s) for ch in run}
+    missing = sorted(f"U+{ord(c):04X} {c}" for c in used if ord(c) not in cmap)
+    assert not missing, f"the font lacks: {missing}"
+
+
+def test_font_shapes_every_malayalam_word():
+    """HarfBuzz (the shaper Chrome and Android use) must give no missing glyph (.notdef)
+    and no dotted circle (a broken vowel sign or virama) for any word: so every chillu,
+    conjunct and vowel-sign combination used is covered by the font."""
+    words = sorted({w for s in ml_strings() for w in MALAYALAM_RUN.findall(s)})
+    text = " ".join(words)
+    from fontTools.ttLib import TTFont
+    tt = TTFont(FONT)
+    dotted = tt.getGlyphID(tt.getBestCmap()[0x25CC])  # the dotted circle HarfBuzz inserts
+    for word in words:
+        glyphs = shape(word)
+        assert 0 not in glyphs, f"missing glyph in {word}"
+        assert dotted not in glyphs, f"broken combination in {word}"
+
+
+def test_built_malayalam_pages_use_only_ml_toml_text(site):
+    """No Malayalam on the pages that the font tests above did not check."""
+    known = {w for s in ml_strings() for w in MALAYALAM_RUN.findall(s)}
+    for f in site.rglob("*.html"):
+        for w in MALAYALAM_RUN.findall(f.read_text()):
+            assert w in known, (f, w)
