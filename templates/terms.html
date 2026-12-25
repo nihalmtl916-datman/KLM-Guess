@@ -2,6 +2,7 @@
 {% block title %}Terms of Use | {{ site.name }}{% endblock %}
 {% block description %}Terms of use for {{ site.name }}: results are for information only and must be verified with the official source.{% endblock %}
 {% block main %}
+<div lang="en">
 <h1>Terms of Use</h1>
 <p>By using {{ site.name }} you agree to these terms.</p>
 <h2>Information only</h2>
@@ -14,6 +15,7 @@
 <p>We may change these terms at any time. The current version is always on this page.</p>
 <h2>Contact</h2>
 <p><a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a></p>
-<aside class="disclaimer-full" aria-label="{{ t.disclaimer_title }}"><strong>{{ t.disclaimer_title }}:</strong> {{ t.disclaimer }}
+<aside lang="{{ lang }}" class="disclaimer-full" aria-label="{{ t.disclaimer_title }}"><strong>{{ t.disclaimer_title }}:</strong> {{ t.disclaimer }}
   <a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.official_source }}</a></aside>
+</div>
 {% endblock %}

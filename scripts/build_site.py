@@ -5,7 +5,7 @@
 The CSS is compiled with Tailwind (static/css/tailwind.css -> static/css/site.css),
 which needs Node; `npm ci` is run first if node_modules/ is missing.
 
-English only for now. Text lives in i18n/<lang>.toml and settings in site.toml,
+English at the root and Malayalam under /ml/. Text lives in i18n/<lang>.toml and settings in site.toml,
 so Malayalam (Phase 3, under /ml/) slots in later. "Predictions" are shown to
 users as "Guessing" (/guessing/); the data stays in data/predictions/.
 """
@@ -200,10 +200,43 @@ def load_predictions(draws: list, today: str) -> list:
 
 # --- Build ----------------------------------------------------------------------
 
+LANGS = ("en", "ml")  # English at the root, Malayalam under /ml/
+
+# The only keys i18n/ml.toml may set: supporting text. Menu labels, titles,
+# descriptions, headings, lottery and prize names always come from en.toml (keyword rule).
+ML_KEYS = frozenset("""
+footer_note_before footer_note_link footer_note_after disclaimer_title disclaimer
+official_source next_draw place tickets_ending draws show_all_tickets
+search_intro search_date search_ticket search_button search_noscript
+check_label check_bad_input check_won check_not_won check_ending_won
+check_ending_not_won check_full_match check_full_match_many check_type_more
+check_contains check_more check_close check_need_full check_verify check_load_error
+guess_disclaimer guess_to_today guess_to_tomorrow about_body contact_intro contact_claims
+""".split())
+
+
+def load_text(lang: str) -> dict:
+    """English text, with i18n/ml.toml's supporting text on top for Malayalam."""
+    text = tomllib.loads((ROOT / "i18n" / "en.toml").read_text())
+    if lang == "en":
+        return text
+    extra = tomllib.loads((ROOT / "i18n" / f"{lang}.toml").read_text())
+    bad = sorted(set(extra) - ML_KEYS)
+    if bad:
+        sys.exit(f"i18n/{lang}.toml may not set {', '.join(bad)} (keyword text stays English)")
+    return dict(text, **extra)
+
+
+def lang_prefix(lang: str) -> str:
+    return "" if lang == "en" else f"/{lang}"
+
+
 class Site:
-    def __init__(self, settings: dict, text: dict, out: Path):
+    def __init__(self, settings: dict, text: dict, out: Path, lang: str = "en"):
         self.settings = settings
         self.out = out
+        self.lang = lang
+        self.lp = lang_prefix(lang)
         self.base = settings["site"]["base_url"].rstrip("/")
         self.pages = []  # (path, lastmod) for the sitemap
         self.env = Environment(
@@ -225,7 +258,7 @@ class Site:
                 {k: v for k, v in text.items() if k.startswith(("search_", "check_", "strip_", "guess_"))},
                 cons=text["cons"],
             ),
-            t=text, lang="en", base=self.base, tier_label=self.tier_label,
+            t=text, lang=lang, lp=self.lp, twins=True, base=self.base, tier_label=self.tier_label,
         )
         self.text = text
 
@@ -233,11 +266,11 @@ class Site:
         return self.text["cons"] if tier == "Cons" else tier
 
     def render(self, template: str, path: str, lastmod: str = None, sitemap=True, **ctx):
-        """path is the URL path, e.g. '/result/2026-12-12/'."""
+        """path is the URL path without the language prefix, e.g. '/result/2026-12-12/'."""
         html = self.env.get_template(template).render(
-            path=path, canonical=self.base + path, **ctx
+            path=path, canonical=self.base + self.lp + path, **ctx
         )
-        target = self.out / path.lstrip("/")
+        target = self.out / (self.lp + path).lstrip("/")
         if path.endswith("/"):
             target = target / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -307,7 +340,7 @@ def clock_label(value: str) -> str:
     return t.strftime("%-I %p") if t.minute == 0 else t.strftime("%-I:%M %p")
 
 
-def guess_text(page: str, st: dict, text: dict, release: str) -> dict:
+def guess_text(page: str, st: dict, text: dict, release: str, lp: str = "") -> dict:
     """Title, description, heading and button for one page state (site.js builds the
     same from the same strings in the browser)."""
     when = text[f"guess_{page}"]
@@ -329,7 +362,7 @@ def guess_text(page: str, st: dict, text: dict, release: str) -> dict:
     out.update(
         title=text["guess_title_plain"].replace("{when}", when),
         description=text["guess_description_plain"].replace("{when}", when.lower()),
-        name=message, button={"href": f"/guessing/{other}/", "label": text[f"guess_to_{other}"]})
+        name=message, button={"href": f"{lp}/guessing/{other}/", "label": text[f"guess_to_{other}"]})
     return out
 
 
@@ -353,67 +386,29 @@ def guessing_pages(site, settings: dict, text: dict, draws: list, now: datetime)
     dates = {g["date"] for g in guesses} | {today, (now.date() + timedelta(days=1)).isoformat()}
     results = sorted(d["date"] for d in draws if d["date"] in dates)
     data = {"guesses": guesses, "results": results, "release": cfg["release_ist"],
-            "late": cfg["late_until_ist"], "site": settings["site"]["name"]}
+            "late": cfg["late_until_ist"], "site": settings["site"]["name"], "lp": site.lp}
     for page in GUESS_PAGES:
         st = guess_state(page, today, now.hour * 60 + now.minute, guesses, results,
                          cfg["release_ist"], cfg["late_until_ist"])
         site.render("guess-day.html", f"/guessing/{page}/", lastmod=today, page=page, st=st,
-                    words=guess_text(page, st, text, cfg["release_ist"]),
+                    words=guess_text(page, st, text, cfg["release_ist"], site.lp),
                     guess_data=dict(data, page=page))
-    write_redirects(site.out)
     return guesses
 
 
 def write_redirects(out: Path) -> None:
     """Cloudflare _redirects: /guessing/ and every old per-date guess address go to
-    /guessing/today/. Only exact dates of saved guesses are listed (no wildcard), so
+    /guessing/today/ (and /ml/guessing/ to /ml/guessing/today/). Only exact dates of saved guesses are listed (no wildcard), so
     /guessing/today/ and /guessing/tomorrow/ can never be redirected (no loop)."""
-    lines = ["/guessing /guessing/today/ 301", "/guessing/ /guessing/today/ 301"]
+    lines = ["/guessing /guessing/today/ 301", "/guessing/ /guessing/today/ 301",
+             "/ml/guessing /ml/guessing/today/ 301", "/ml/guessing/ /ml/guessing/today/ 301"]
     for day in sorted({f.name[:10] for f in PREDICTIONS_DIR.glob("*.json")}):
         lines += [f"/guessing/{day} /guessing/today/ 301", f"/guessing/{day}/ /guessing/today/ 301"]
     (out / "_redirects").write_text("\n".join(lines) + "\n")
 
 
-def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
-          today: str = None, now: datetime = None) -> int:
-    # now: the India time the guessing pages are built for (tests pass it in)
-    if now is None:
-        now = (datetime.combine(date.fromisoformat(today), datetime.min.time().replace(hour=12),
-                                IST) if today else datetime.now(IST))
-    today = today or now.date().isoformat()
-    settings = tomllib.loads((ROOT / "site.toml").read_text())
-    if show_ads is not None:  # used by the tests
-        settings["ads"]["show"] = show_ads
-    if noindex is not None:  # used by the tests
-        settings["seo"]["noindex"] = noindex
-    text = tomllib.loads((ROOT / "i18n" / "en.toml").read_text())
-    draws = load_draws()
-    if not draws:
-        sys.exit("No results in data/results/")
-
-    if out.exists():
-        shutil.rmtree(out)
-    shutil.copytree(ROOT / "static", out / "static")
-    build_css(out)
-
-    site = Site(settings, text, out)
-    latest = draws[0]
-    by_lottery = defaultdict(list)
-    by_month = defaultdict(list)
-    for d in draws:
-        by_lottery[d["slug"]].append(d)
-        by_month[d["date"][:7]].append(d)
-    lotteries = sorted(
-        ({"slug": s, "name": ds[0]["lottery"], "count": len(ds), "latest": ds[0],
-          "is_bumper": ds[0]["is_bumper"]} for s, ds in by_lottery.items()),
-        key=lambda x: (x["is_bumper"], x["name"]),
-    )
-
-    images = settings["images"]
-    for d in draws:
-        d["image"] = lottery_image(d["slug"], d["lottery"], images)
-    strip = draws[:3]  # "Today / Yesterday / 16 December" links (labels set in the browser)
-
+def render_language(site, settings, draws, latest, lotteries, by_lottery, by_month, strip, now):
+    """Render every page in one language (site.lang). Returns the guesses shown."""
     def draw_page(path, d, **ctx):
         site.render(
             "result.html", path, lastmod=d["date"], draw=d, strip=strip,
@@ -449,6 +444,63 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
     site.render("archive.html", "/archive/", lastmod=latest["date"], months=months,
                 lotteries=lotteries)
 
+    # Ticket search (its data files are shared by both languages)
+    site.render("search.html", "/search/", lastmod=latest["date"], draws=draws)
+
+    # Guessing (internally "predictions"): two pages, today and tomorrow. Which
+    # guess each shows is worked out again in the browser (static/js/guessday.js),
+    # so they stay right at midnight and when a rebuild is late.
+    guesses = []
+    if settings["predictions"]["enabled"]:
+        guesses = guessing_pages(site, settings, site.text, draws, now)
+
+    # Info pages
+    for page in ("about", "contact", "privacy", "terms"):
+        site.render(f"{page}.html", f"/{page}/")
+    if site.lang == "en":  # one 404 page for the whole site
+        site.render("404.html", "/404.html", sitemap=False, twins=False)
+
+    return guesses
+
+
+def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
+          today: str = None, now: datetime = None) -> int:
+    # now: the India time the guessing pages are built for (tests pass it in)
+    if now is None:
+        now = (datetime.combine(date.fromisoformat(today), datetime.min.time().replace(hour=12),
+                                IST) if today else datetime.now(IST))
+    today = today or now.date().isoformat()
+    settings = tomllib.loads((ROOT / "site.toml").read_text())
+    if show_ads is not None:  # used by the tests
+        settings["ads"]["show"] = show_ads
+    if noindex is not None:  # used by the tests
+        settings["seo"]["noindex"] = noindex
+    draws = load_draws()
+    if not draws:
+        sys.exit("No results in data/results/")
+
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(ROOT / "static", out / "static")
+    build_css(out)
+
+    latest = draws[0]
+    by_lottery = defaultdict(list)
+    by_month = defaultdict(list)
+    for d in draws:
+        by_lottery[d["slug"]].append(d)
+        by_month[d["date"][:7]].append(d)
+    lotteries = sorted(
+        ({"slug": s, "name": ds[0]["lottery"], "count": len(ds), "latest": ds[0],
+          "is_bumper": ds[0]["is_bumper"]} for s, ds in by_lottery.items()),
+        key=lambda x: (x["is_bumper"], x["name"]),
+    )
+
+    images = settings["images"]
+    for d in draws:
+        d["image"] = lottery_image(d["slug"], d["lottery"], images)
+    strip = draws[:3]  # "Today / Yesterday / 16 December" links (labels set in the browser)
+
     # Ticket search + its data
     data_dir = out / "data" / "draws"
     data_dir.mkdir(parents=True)
@@ -458,30 +510,23 @@ def build(out: Path = OUT, show_ads: bool = None, noindex: bool = None,
     (out / "data" / "index.json").write_text(json.dumps(
         [{"date": d["date"], "code": d["code"], "lottery": d["lottery"]} for d in draws],
         separators=(",", ":"), ensure_ascii=False))
-    site.render("search.html", "/search/", lastmod=latest["date"], draws=draws)
-
-    # Guessing (internally "predictions"): two pages, today and tomorrow. Which
-    # guess each shows is worked out again in the browser (static/js/guessday.js),
-    # so they stay right at midnight and when a rebuild is late.
-    guesses = []
-    if settings["predictions"]["enabled"]:
-        guesses = guessing_pages(site, settings, text, draws, now)
-
-    # Info pages
-    for page in ("about", "contact", "privacy", "terms"):
-        site.render(f"{page}.html", f"/{page}/")
-    site.render("404.html", "/404.html", sitemap=False)
+    sites = [Site(settings, load_text(lang), out, lang) for lang in LANGS]
+    for site in sites:
+        guesses = render_language(site, settings, draws, latest, lotteries, by_lottery, by_month, strip, now)
+    write_redirects(out)
 
     # sitemap.xml and robots.txt (no sitemap while the site is set to noindex)
     if settings["seo"]["noindex"]:
         (out / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
     else:
         (out / "sitemap.xml").write_text(
-            site.env.get_template("sitemap.xml").render(pages=site.pages))
+            sites[0].env.get_template("sitemap.xml").render(pages=sites[0].pages,
+                                                            prefixes=[lang_prefix(l) for l in LANGS]))
         (out / "robots.txt").write_text(
-            f"User-agent: *\nAllow: /\n\nSitemap: {site.base}/sitemap.xml\n")
+            f"User-agent: *\nAllow: /\n\nSitemap: {sites[0].base}/sitemap.xml\n")
 
-    print(f"Built {len(site.pages)} pages ({len(draws)} draws, {len(lotteries)} lotteries, "
+    print(f"Built {sum(len(x.pages) for x in sites)} pages in {len(LANGS)} languages "
+          f"({len(draws)} draws, {len(lotteries)} lotteries, "
           f"{len(guesses)} guesses on the guessing pages) "
           f"into {out}/")
     return 0

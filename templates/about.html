@@ -3,10 +3,7 @@
 {% block description %}About {{ site.name }}: daily Kerala lottery results taken from the official Kerala State Lotteries result PDFs.{% endblock %}
 {% block main %}
 <h1>About {{ site.name }}</h1>
-<p>{{ site.name }} shows the daily Kerala lottery results in a simple, fast page that works well on phones.</p>
-<p>Results are taken automatically from the official result documents published by the Department of Kerala State Lotteries, usually within an hour of the official result being published. Each result is checked before it appears here, but mistakes can still happen.</p>
-<p>This site does not sell lottery tickets and does not take part in any draw. It is not run by, or connected to, the Government of Kerala.</p>
-<p>Please always check your ticket against the official result and the Kerala Government Gazette before claiming a prize.</p>
-<aside class="disclaimer-full" aria-label="{{ t.disclaimer_title }}"><strong>{{ t.disclaimer_title }}:</strong> {{ t.disclaimer }}
+{% for para in t.about_body %}<p>{{ para | replace("{site}", site.name) }}</p>
+{% endfor %}<aside class="disclaimer-full" aria-label="{{ t.disclaimer_title }}"><strong>{{ t.disclaimer_title }}:</strong> {{ t.disclaimer }}
   <a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.official_source }}</a></aside>
 {% endblock %}

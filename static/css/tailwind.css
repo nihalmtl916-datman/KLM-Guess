@@ -9,6 +9,17 @@
 @source "../../templates";
 @source "../js";
 
+/* Malayalam: a small self-hosted subset (Noto Sans Malayalam Regular, SIL OFL, see
+   static/fonts/OFL.txt). unicode-range: only pages with Malayalam text download it;
+   swap: text shows at once in the phone's own Malayalam font while it loads. */
+@font-face {
+  font-family: "KLM Malayalam";
+  src: url("/static/fonts/noto-sans-malayalam-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0D00-0D7F, U+200C-200D, U+25CC;
+}
+
 @theme {
   --color-*: initial;       /* drop Tailwind's colour palette */
   --color-ink: #000;
@@ -30,6 +41,12 @@
   h2 { @apply mt-10 mb-4 text-[1.5rem] leading-tight font-bold tracking-[-0.015em]; }
   main, footer, .ad-end { @apply mx-auto max-w-3xl px-5; }
   main { @apply pt-4; }
+  /* Malayalam pages: the web font first (Latin text still uses the system font),
+     taller lines, and long words wrap instead of widening the page */
+  html[lang="ml"] body { font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI",
+    Roboto, "KLM Malayalam", "Noto Sans Malayalam", "Manjari", "Kartika", sans-serif; }
+  html[lang="ml"] :is(p, label, summary, aside, .check-result) { line-height: 1.75; }
+  html[lang="ml"] main, html[lang="ml"] footer { overflow-wrap: anywhere; }
 }
 
 @layer components {
@@ -39,6 +56,7 @@
     box-shadow: 0 1px 0 rgb(0 0 0 / 8%); }
   .top-in { @apply mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 px-5; }
   .brand { @apply flex min-h-12 items-center text-[17px] font-semibold tracking-[-0.01em] no-underline; }
+  .lang-switch { @apply ml-auto flex min-h-12 items-center text-[15px] font-medium underline; }
   .top nav { @apply -ml-2.5 flex w-[calc(100%+0.625rem)] justify-between pr-2 pb-2 sm:w-auto sm:justify-end sm:gap-1 sm:pb-0; }
   .top nav a { @apply flex min-h-10 items-center rounded-full px-2.5 text-[14px] sm:px-3 sm:text-[15px] font-medium whitespace-nowrap no-underline; }
   .top nav a[aria-current="page"] { @apply bg-ink text-paper; }

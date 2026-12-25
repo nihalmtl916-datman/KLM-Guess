@@ -8,6 +8,10 @@
 <meta name="description" content="{% block description %}{% endblock %}">
 {% if noindex %}<meta name="robots" content="noindex">
 {% endif %}<link rel="canonical" href="{{ canonical }}">
+{% if twins %}<link rel="alternate" hreflang="en" href="{{ base }}{{ path }}">
+<link rel="alternate" hreflang="ml" href="{{ base }}/ml{{ path }}">
+<link rel="alternate" hreflang="x-default" href="{{ base }}{{ path }}">
+{% endif %}
 <meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="{{ site.name }}">
 <meta property="og:type" content="website">
@@ -20,15 +24,18 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/site.css">
+{% if lang == "en" and path == "/" %}<script>try{if(localStorage.getItem("lang")==="ml")location.replace("/ml/")}catch(e){}</script>
+{% endif %}
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <a class="brand" href="/">{{ site.name }}</a>
+  <a class="brand" href="{{ lp }}/">{{ site.name }}</a>
+  {% if twins %}{% if lang == "en" %}<a class="lang-switch" href="/ml{{ path }}" hreflang="ml" lang="ml" data-set-lang="ml" onclick="try{localStorage.setItem('lang','ml')}catch(e){}">മലയാളം</a>{% else %}<a class="lang-switch" href="{{ path }}" hreflang="en" lang="en" data-set-lang="en" onclick="try{localStorage.setItem('lang','en')}catch(e){}">English</a>{% endif %}{% endif %}
   <nav aria-label="Main">
-    <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>{{ t.nav_latest }}</a>
-    <a href="/archive/"{% if path == "/archive/" %} aria-current="page"{% endif %}>{{ t.nav_archive }}</a>
-    <a href="/search/"{% if path == "/search/" %} aria-current="page"{% endif %}>{{ t.nav_search }}</a>
-    {% if predictions_enabled %}<a href="/guessing/today/"{% if path.startswith("/guessing/") %} aria-current="page"{% endif %}>{{ t.nav_guessing }}</a>{% endif %}
+    <a href="{{ lp }}/"{% if path == "/" %} aria-current="page"{% endif %}>{{ t.nav_latest }}</a>
+    <a href="{{ lp }}/archive/"{% if path == "/archive/" %} aria-current="page"{% endif %}>{{ t.nav_archive }}</a>
+    <a href="{{ lp }}/search/"{% if path == "/search/" %} aria-current="page"{% endif %}>{{ t.nav_search }}</a>
+    {% if predictions_enabled %}<a href="{{ lp }}/guessing/today/"{% if path.startswith("/guessing/") %} aria-current="page"{% endif %}>{{ t.nav_guessing }}</a>{% endif %}
   </nav>
 </div></header>
 <main>
@@ -36,12 +43,12 @@
 </main>
 {{ m.ad("end") }}
 <footer>
-  {% block footer_note %}<p class="footer-note">{{ t.footer_note_before }}<a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.footer_note_link }}</a>.</p>{% endblock %}
+  {% block footer_note %}<p class="footer-note">{{ t.footer_note_before }}<a href="https://www.lotteryagent.kerala.gov.in/result/public/" rel="nofollow noopener" target="_blank">{{ t.footer_note_link }}</a>{{ t.footer_note_after }}</p>{% endblock %}
   <nav aria-label="Site">
-    <a href="/about/">{{ t.footer_about }}</a>
-    <a href="/contact/">{{ t.footer_contact }}</a>
-    <a href="/privacy/">{{ t.footer_privacy }}</a>
-    <a href="/terms/">{{ t.footer_terms }}</a>
+    <a href="{{ lp }}/about/">{{ t.footer_about }}</a>
+    <a href="{{ lp }}/contact/">{{ t.footer_contact }}</a>
+    <a href="{{ lp }}/privacy/">{{ t.footer_privacy }}</a>
+    <a href="{{ lp }}/terms/">{{ t.footer_terms }}</a>
   </nav>
   <p>&copy; {{ site.name }}</p>
 </footer>

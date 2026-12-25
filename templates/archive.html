@@ -6,7 +6,7 @@
 {{ m.ad("top") }}
 <h2>{{ t.lotteries_heading }}</h2>
 <ul class="chips">
-{% for lot in lotteries %}<li><a href="/lottery/{{ lot.slug }}/">{{ lot.name }}</a> <small>({{ lot.count }})</small></li>{% endfor %}
+{% for lot in lotteries %}<li><a href="{{ lp }}/lottery/{{ lot.slug }}/">{{ lot.name }}</a> <small>({{ lot.count }})</small></li>{% endfor %}
 </ul>
 {% for month in months %}
 <h2 id="{{ month.id }}">{{ month.label }}</h2>

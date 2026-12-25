@@ -1,4 +1,4 @@
-# English text. Phase 3 adds ml.toml with the same keys.
+# English text. i18n/ml.toml overrides only the supporting-text keys (see ML_KEYS in build_site.py).
 
 nav_latest = "Latest result"
 nav_archive = "Archive"
@@ -11,6 +11,7 @@ footer_terms = "Terms"
 
 footer_note_before = "Information only. Not affiliated with the Government of Kerala. Verify results with the "
 footer_note_link = "official source"
+footer_note_after = "."
 disclaimer_title = "Disclaimer"
 disclaimer = "Results on this site are for information only. This site is not affiliated with the Government of Kerala or the Department of Kerala State Lotteries. Always verify results with the official Kerala State Lotteries source and the Kerala Government Gazette before claiming a prize."
 official_source = "Official source"
@@ -78,3 +79,13 @@ guess_shortly = "Coming shortly"
 guess_none_for_draw = "No guess for this draw"
 guess_to_today = "See today's guess"
 guess_to_tomorrow = "See tomorrow's guess"
+
+# Info pages ({site} is the site name)
+about_body = [
+  "{site} shows the daily Kerala lottery results in a simple, fast page that works well on phones.",
+  "Results are taken automatically from the official result documents published by the Department of Kerala State Lotteries, usually within an hour of the official result being published. Each result is checked before it appears here, but mistakes can still happen.",
+  "This site does not sell lottery tickets and does not take part in any draw. It is not run by, or connected to, the Government of Kerala.",
+  "Please always check your ticket against the official result and the Kerala Government Gazette before claiming a prize.",
+]
+contact_intro = "Found a mistake in a result, or have a question about the site? Email us:"
+contact_claims = "We cannot help with claiming prizes. For prize claims, please contact the Department of Kerala State Lotteries."

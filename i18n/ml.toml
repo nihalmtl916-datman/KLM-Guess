@@ -1,0 +1,63 @@
+# Malayalam supporting text, for review before launch.
+#
+# Keyword rule: menu labels, titles, meta descriptions, headings, URLs, lottery and
+# prize names stay English. This file may hold only the keys in ML_KEYS
+# (scripts/build_site.py); every other key always comes from en.toml, and the build
+# stops if this file sets one. Dates, ticket numbers, series letters and amounts are
+# filled in unchanged. {prize} is "1st", "2nd", ... or "Consolation" (English).
+
+# Footer line: before + link + after
+footer_note_before = "വിവരങ്ങൾക്കു മാത്രം. കേരള സർക്കാരുമായി ബന്ധമില്ല. ഫലം "
+footer_note_link = "ഔദ്യോഗിക ഉറവിടത്തിൽ"
+footer_note_after = " പരിശോധിക്കുക."
+
+# Full disclaimer (About and Terms)
+disclaimer_title = "അറിയിപ്പ്"
+disclaimer = "ഈ സൈറ്റിലെ ഫലങ്ങൾ വിവരങ്ങൾക്കു വേണ്ടി മാത്രമാണ്. ഈ സൈറ്റിന് കേരള സർക്കാരുമായോ കേരള സംസ്ഥാന ഭാഗ്യക്കുറി വകുപ്പുമായോ ബന്ധമില്ല. സമ്മാനം അവകാശപ്പെടുന്നതിനു മുമ്പ് ഔദ്യോഗിക കേരള ഭാഗ്യക്കുറി ഫലവും കേരള സർക്കാർ ഗസറ്റും നോക്കി ഉറപ്പാക്കുക."
+official_source = "ഔദ്യോഗിക ഉറവിടം"
+
+# Result and lottery pages (small notes)
+next_draw = "ഈ ലോട്ടറിയുടെ അടുത്ത നറുക്കെടുപ്പ്"
+place = "വിറ്റ സ്ഥലം"
+tickets_ending = "ഈ അക്കങ്ങളിൽ അവസാനിക്കുന്ന ടിക്കറ്റുകൾ"
+draws = "നറുക്കെടുപ്പുകൾ"
+show_all_tickets = "എല്ലാ {count} ടിക്കറ്റുകളും കാണുക"
+
+# Search
+search_intro = "നറുക്കെടുപ്പ് തിരഞ്ഞെടുക്കുക, എന്നിട്ട് ടിക്കറ്റ് നമ്പറോ അതിന്റെ അവസാന 4 അക്കങ്ങളോ ടൈപ്പ് ചെയ്യുക."
+search_date = "നറുക്കെടുപ്പ് തീയതി"
+search_ticket = "ടിക്കറ്റ് നമ്പർ"
+search_button = "പരിശോധിക്കുക"
+search_noscript = "ടിക്കറ്റ് തിരയലിന് JavaScript വേണം. നിങ്ങളുടെ നറുക്കെടുപ്പ് തീയതിയുടെ ഫലം പേജ് തുറന്ന് നമ്പർ നോക്കാം."
+
+# Ticket check answers
+check_label = "ടിക്കറ്റ് നമ്പറോ അവസാന 4 അക്കങ്ങളോ നൽകുക"
+check_bad_input = "KU 662632 പോലെ മുഴുവൻ ടിക്കറ്റ് നമ്പറോ, 2632 പോലെ അവസാന 4 അക്കങ്ങളോ നൽകുക."
+check_won = "{ticket} ന് {prize} Prize ലഭിച്ചു: {amount}."
+check_not_won = "{ticket} ഈ നറുക്കെടുപ്പിൽ സമ്മാനം നേടിയ നമ്പർ അല്ല."
+check_ending_won = "{digits} ൽ അവസാനിക്കുന്ന ടിക്കറ്റുകൾക്ക് {prize} Prize ലഭിച്ചു: {amount}."
+check_ending_not_won = "{digits} ഈ നറുക്കെടുപ്പിൽ സമ്മാനം നേടിയ അവസാന അക്കങ്ങൾ അല്ല."
+check_full_match = "{prize} Prize ({amount}): {ticket}."
+check_full_match_many = "{prize} Prize ({amount}): {digits}, സീരീസ് {series}."
+check_type_more = "4 അക്കങ്ങൾ പൂർത്തിയാക്കുക"
+check_contains = "{digits} ഉള്ള സമ്മാന നമ്പറുകൾ ({count})"
+check_more = "…കൂടാതെ {count} എണ്ണം കൂടി."
+check_close = "അടുത്തെത്തി, പക്ഷേ സമ്മാനമില്ല (അവസാന 3 അക്കങ്ങൾ ഒത്തുവരുന്നു: {last3})"
+check_need_full = "സീരീസ് അക്ഷരങ്ങളും ഒത്തുവന്നാൽ മാത്രമേ സമ്മാനം ഉള്ളൂ. സമ്മാനം അവകാശപ്പെടുന്നതിനു മുമ്പ് ഔദ്യോഗിക ഫലം നോക്കി ഉറപ്പാക്കുക."
+check_verify = "സമ്മാനം അവകാശപ്പെടുന്നതിനു മുമ്പ് ഔദ്യോഗിക ഫലം നോക്കി ഉറപ്പാക്കുക."
+check_load_error = "ഈ നറുക്കെടുപ്പ് ലോഡ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക."
+
+# Guessing: disclaimer and buttons
+guess_disclaimer = "ഈ ഊഹങ്ങൾക്ക് ഉറപ്പില്ല, ഇവയെ ആശ്രയിക്കാനാവില്ല. കേരള സർക്കാരുമായി ബന്ധമില്ല."
+guess_to_today = "ഇന്നത്തെ നമ്പറുകൾ കാണുക"
+guess_to_tomorrow = "നാളത്തെ നമ്പറുകൾ കാണുക"
+
+# About and Contact body text (headings stay English)
+about_body = [
+  "ഈ സൈറ്റ് ദിവസേനയുള്ള Kerala Lottery Result ഫോണിൽ എളുപ്പം വായിക്കാവുന്ന ലളിതവും വേഗമേറിയതുമായ പേജിൽ കാണിക്കുന്നു.",
+  "കേരള സംസ്ഥാന ഭാഗ്യക്കുറി വകുപ്പ് പ്രസിദ്ധീകരിക്കുന്ന ഔദ്യോഗിക ഫല രേഖകളിൽ നിന്നാണ് ഫലങ്ങൾ സ്വയമേവ എടുക്കുന്നത്, സാധാരണയായി ഔദ്യോഗിക ഫലം വന്ന് ഒരു മണിക്കൂറിനുള്ളിൽ. ഓരോ ഫലവും ഇവിടെ കാണിക്കുന്നതിനു മുമ്പ് പരിശോധിക്കുന്നുണ്ട്, എങ്കിലും തെറ്റുകൾ വരാം.",
+  "ഈ സൈറ്റ് ലോട്ടറി ടിക്കറ്റുകൾ വിൽക്കുന്നില്ല, ഒരു നറുക്കെടുപ്പിലും പങ്കെടുക്കുന്നുമില്ല. ഇത് കേരള സർക്കാർ നടത്തുന്നതല്ല, സർക്കാരുമായി ബന്ധവുമില്ല.",
+  "സമ്മാനം അവകാശപ്പെടുന്നതിനു മുമ്പ് നിങ്ങളുടെ ടിക്കറ്റ് ഔദ്യോഗിക ഫലവും കേരള സർക്കാർ ഗസറ്റും നോക്കി ഉറപ്പാക്കുക.",
+]
+contact_intro = "ഒരു ഫലത്തിൽ തെറ്റു കണ്ടോ, അല്ലെങ്കിൽ സൈറ്റിനെക്കുറിച്ച് ചോദ്യമുണ്ടോ? ഞങ്ങൾക്ക് ഇമെയിൽ അയയ്ക്കുക:"
+contact_claims = "സമ്മാനം അവകാശപ്പെടുന്നതിൽ ഞങ്ങൾക്ക് സഹായിക്കാനാവില്ല. സമ്മാനത്തിനായി കേരള സംസ്ഥാന ഭാഗ്യക്കുറി വകുപ്പുമായി ബന്ധപ്പെടുക."
